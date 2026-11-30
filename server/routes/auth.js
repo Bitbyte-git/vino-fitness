@@ -7,6 +7,8 @@ const {
   getMe,
   refreshToken,
   logout,
+  sendForgotPasswordOtp,
+  verifyForgotPasswordOtp,
 } = require('../controllers/authController');
 
 // @route   POST /api/auth/register
@@ -18,6 +20,16 @@ router.post('/register', register);
 // @desc    Login user
 // @access  Public
 router.post('/login', login);
+
+// @route   POST /api/auth/forgot-password/send-otp
+// @desc    Send OTP to mobile via WhatsApp API (Test logic)
+// @access  Public
+router.post('/forgot-password/send-otp', sendForgotPasswordOtp);
+
+// @route   POST /api/auth/forgot-password/verify-otp
+// @desc    Verify OTP for mobile (Test logic)
+// @access  Public
+router.post('/forgot-password/verify-otp', verifyForgotPasswordOtp);
 
 // @route   GET /api/auth/me
 // @desc    Get current logged in user

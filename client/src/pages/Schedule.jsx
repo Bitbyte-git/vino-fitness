@@ -20,7 +20,7 @@ const shiftsData = {
     shift: 'Morning Shift',
     time: '05:00 — 10:00 AM',
     duration: '5 Hours',
-    title: 'Morning Class',
+    title: 'Morning Session',
     subtitle: 'Strength, hypertrophy & morning conditioning',
     icon: Sun,
     slots: [
@@ -33,7 +33,7 @@ const shiftsData = {
     shift: 'Evening Shift',
     time: '05:00 — 09:00 PM',
     duration: '4 Hours',
-    title: 'Evening Class',
+    title: 'Evening Session',
     subtitle: 'Peak strength, power hours & conditioning',
     icon: Moon,
     slots: [
@@ -86,7 +86,7 @@ export default function Schedule() {
             {/* Morning Shift */}
             <div className={`luxury-shift-card ${selectedSlot.id.startsWith('m') ? 'active-shift' : ''}`}>
               <div className="luxury-card-eyebrow">
-                <span className="luxury-shift-tag">Morning Class</span>
+                <span className="luxury-shift-tag">Morning Session</span>
                 <span className="luxury-time-pill">{shiftsData.morning.duration}</span>
               </div>
               <div className="luxury-card-time">{shiftsData.morning.time}</div>

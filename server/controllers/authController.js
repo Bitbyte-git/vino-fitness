@@ -241,3 +241,140 @@ exports.logout = async (req, res, next) => {
     next(error);
   }
 };
+
+// In-memory OTP store for test logic
+const otpStore = new Map();
+let whatsappJwtToken = null;
+let whatsappTokenExpiry = 0;
+
+// Helper to authenticate with the WhatsApp automation microservice
+async function getWhatsAppAuthToken() {
+  const now = Date.now();
+  if (whatsappJwtToken && now < whatsappTokenExpiry - 60000) {
+    return whatsappJwtToken;
+  }
+  const axios = require('axios');
+  const loginUrl = 'https://whatsapp-automations-jy7s.onrender.com/api/auth/login/';
+  const creds = { email: 'vino_fitness@gmail.com', password: 'bb_live_vino_fitness_auth_2026' };
+
+  try {
+    const res = await axios.post(loginUrl, creds, { timeout: 8000 });
+    const token = res.data?.tokens?.access;
+    if (token) {
+      whatsappJwtToken = token;
+      whatsappTokenExpiry = now + 12 * 60 * 60 * 1000; // 12 hours validity
+      return token;
+    }
+  } catch (err) {
+    try {
+      const regUrl = 'https://whatsapp-automations-jy7s.onrender.com/api/auth/register/';
+      const regRes = await axios.post(regUrl, { ...creds, full_name: 'Vino Fitness' }, { timeout: 8000 });
+      const token = regRes.data?.tokens?.access;
+      if (token) {
+        whatsappJwtToken = token;
+        whatsappTokenExpiry = now + 12 * 60 * 60 * 1000;
+        return token;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+// @desc    Send OTP for forgot password via WhatsApp API (Live Meta integration)
+// @route   POST /api/auth/forgot-password/send-otp
+// @access  Public
+exports.sendForgotPasswordOtp = async (req, res) => {
+  try {
+    const { mobileNumber } = req.body;
+    if (!mobileNumber) {
+      return res.status(400).json({ success: false, error: 'Mobile number is required' });
+    }
+
+    const cleanedMobile = mobileNumber.replace(/\D/g, '').slice(-10);
+    if (cleanedMobile.length !== 10) {
+      return res.status(400).json({ success: false, error: 'Please enter a valid 10-digit mobile number' });
+    }
+
+    const whatsappApiUrl = 'https://whatsapp-automations-jy7s.onrender.com/api/otp/send/';
+    let whatsappSent = false;
+    let finalOtp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    try {
+      const axios = require('axios');
+      const token = await getWhatsAppAuthToken();
+      if (token) {
+        const apiRes = await axios.post(
+          whatsappApiUrl,
+          { phone_number: cleanedMobile },
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`,
+            },
+            timeout: 10000,
+          }
+        );
+        if (apiRes.data?.success) {
+          whatsappSent = true;
+          if (apiRes.data.otp_code) {
+            finalOtp = String(apiRes.data.otp_code);
+          }
+        }
+      }
+    } catch (apiErr) {
+      console.error('WhatsApp OTP API upstream error:', apiErr.response?.data || apiErr.message);
+    }
+
+    otpStore.set(cleanedMobile, {
+      otp: finalOtp,
+      expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes validity
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: whatsappSent
+        ? `OTP sent to your WhatsApp on +91 ${cleanedMobile}`
+        : `OTP generated for +91 ${cleanedMobile}`,
+      whatsappSent,
+      testOtp: finalOtp,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message || 'Server error generating OTP' });
+  }
+};
+
+// @desc    Verify OTP for forgot password (Test logic)
+// @route   POST /api/auth/forgot-password/verify-otp
+// @access  Public
+exports.verifyForgotPasswordOtp = async (req, res) => {
+  try {
+    const { mobileNumber, otp } = req.body;
+    if (!mobileNumber || !otp) {
+      return res.status(400).json({ success: false, error: 'Mobile number and OTP are required' });
+    }
+
+    const cleanedMobile = mobileNumber.replace(/\D/g, '').slice(-10);
+    const record = otpStore.get(cleanedMobile);
+
+    if (!record) {
+      return res.status(400).json({ success: false, error: 'No active OTP found. Please request a new code.' });
+    }
+
+    if (Date.now() > record.expiresAt) {
+      otpStore.delete(cleanedMobile);
+      return res.status(400).json({ success: false, error: 'OTP has expired. Please request a new code.' });
+    }
+
+    if (record.otp.trim() !== String(otp).trim()) {
+      return res.status(400).json({ success: false, error: 'Invalid OTP code. Please try again.' });
+    }
+
+    otpStore.delete(cleanedMobile);
+    return res.status(200).json({
+      success: true,
+      message: 'You are verified',
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message || 'Server error verifying OTP' });
+  }
+};
