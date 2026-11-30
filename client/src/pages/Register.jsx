@@ -1,11 +1,29 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Loader2, User, Heart, CreditCard, Calendar, UserCheck, ShieldCheck, Edit3, Clock, Sparkles, Activity, CheckCircle2, Camera, Upload, Trash2, ChevronLeft, ChevronRight, Cloud, CloudUpload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Loader2, User, Heart, CreditCard, Calendar, UserCheck, ShieldCheck, Edit3, Clock, Sparkles, Activity, CheckCircle2, Camera, Upload, Trash2, ChevronLeft, ChevronRight, Cloud, CloudUpload, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { registrationService } from '../services';
 import { openRazorpayCheckout } from '../services/razorpay';
 import { Brand } from '../components/Brand';
 import { DEFAULT_AVATARS } from '../data';
 import { hashPassword } from '../utils/crypto';
+import {
+  validateEmail,
+  validateRegistrationPassword,
+  checkPasswordCriteria,
+  validateConfirmPassword,
+  validateFirstName,
+  validateLastName,
+  validatePhone,
+  validateEmergencyPhone,
+  validateEmergencyName,
+  validateDateOfBirth,
+  validateGender,
+  validateAddress,
+  validateHeight,
+  validateWeight,
+  validateFitnessGoal,
+  validateExerciseExperience
+} from '../utils/validation';
 
 const STEPS = [
   { id: 'basic', title: 'Basic Details', icon: User },
@@ -109,6 +127,142 @@ export default function Register() {
   const [registrationStatus, setRegistrationStatus] = useState('in_progress');
   const [resumeMode, setResumeMode] = useState(false);
   const [healthConsent, setHealthConsent] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [fieldTouched, setFieldTouched] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const passwordCriteria = checkPasswordCriteria(basicData.password);
+
+  // Field change handlers with live sanitization and validation on keystroke
+  const handleFirstNameChange = (val) => {
+    const clean = val.replace(/[^a-zA-Z\s'-]/g, '');
+    setBasicData((prev) => ({ ...prev, firstName: clean }));
+    setFieldTouched((prev) => ({ ...prev, firstName: true }));
+    const err = validateFirstName(clean);
+    setFieldErrors((prev) => ({ ...prev, firstName: err }));
+  };
+
+  const handleLastNameChange = (val) => {
+    const clean = val.replace(/[^a-zA-Z\s'-]/g, '');
+    setBasicData((prev) => ({ ...prev, lastName: clean }));
+    setFieldTouched((prev) => ({ ...prev, lastName: true }));
+    const err = validateLastName(clean);
+    setFieldErrors((prev) => ({ ...prev, lastName: err }));
+  };
+
+  const handleEmailChange = (val) => {
+    setBasicData((prev) => ({ ...prev, email: val }));
+    setFieldTouched((prev) => ({ ...prev, email: true }));
+    const err = validateEmail(val);
+    setFieldErrors((prev) => ({ ...prev, email: err }));
+  };
+
+  const handleMobileChange = (val) => {
+    const clean = val.replace(/\D/g, '').slice(0, 10);
+    setBasicData((prev) => ({ ...prev, mobile: clean }));
+    setFieldTouched((prev) => ({ ...prev, mobile: true }));
+    const err = validatePhone(clean, 'Mobile number');
+    setFieldErrors((prev) => {
+      const next = { ...prev, mobile: err };
+      if (basicData.emergencyContactPhone) {
+        next.emergencyContactPhone = validateEmergencyPhone(basicData.emergencyContactPhone, clean);
+      }
+      return next;
+    });
+  };
+
+  const handleDobChange = (val) => {
+    setBasicData((prev) => ({ ...prev, dateOfBirth: val }));
+    setFieldTouched((prev) => ({ ...prev, dateOfBirth: true }));
+    const err = validateDateOfBirth(val);
+    setFieldErrors((prev) => ({ ...prev, dateOfBirth: err }));
+  };
+
+  const handleGenderChange = (val) => {
+    setBasicData((prev) => ({ ...prev, gender: val }));
+    setFieldTouched((prev) => ({ ...prev, gender: true }));
+    const err = validateGender(val);
+    setFieldErrors((prev) => ({ ...prev, gender: err }));
+  };
+
+  const handleAddressChange = (val) => {
+    setBasicData((prev) => ({ ...prev, address: val }));
+    setFieldTouched((prev) => ({ ...prev, address: true }));
+    const err = validateAddress(val);
+    setFieldErrors((prev) => ({ ...prev, address: err }));
+  };
+
+  const handleEmergencyNameChange = (val) => {
+    const clean = val.replace(/[^a-zA-Z\s'-]/g, '');
+    setBasicData((prev) => ({ ...prev, emergencyContactName: clean }));
+    setFieldTouched((prev) => ({ ...prev, emergencyContactName: true }));
+    const err = validateEmergencyName(clean);
+    setFieldErrors((prev) => ({ ...prev, emergencyContactName: err }));
+  };
+
+  const handleEmergencyPhoneChange = (val) => {
+    const clean = val.replace(/\D/g, '').slice(0, 10);
+    setBasicData((prev) => ({ ...prev, emergencyContactPhone: clean }));
+    setFieldTouched((prev) => ({ ...prev, emergencyContactPhone: true }));
+    const err = validateEmergencyPhone(clean, basicData.mobile);
+    setFieldErrors((prev) => ({ ...prev, emergencyContactPhone: err }));
+  };
+
+  const handlePasswordChange = (val) => {
+    setBasicData((prev) => ({ ...prev, password: val }));
+    setFieldTouched((prev) => ({ ...prev, password: true }));
+    const err = validateRegistrationPassword(val);
+    setFieldErrors((prev) => {
+      const next = { ...prev, password: err };
+      if (basicData.confirmPassword) {
+        next.confirmPassword = validateConfirmPassword(val, basicData.confirmPassword);
+      }
+      return next;
+    });
+  };
+
+  const handleConfirmPasswordChange = (val) => {
+    setBasicData((prev) => ({ ...prev, confirmPassword: val }));
+    setFieldTouched((prev) => ({ ...prev, confirmPassword: true }));
+    const err = validateConfirmPassword(basicData.password, val);
+    setFieldErrors((prev) => ({ ...prev, confirmPassword: err }));
+  };
+
+  // Health fields change handlers
+  const handleHeightChange = (val) => {
+    setHealthData((prev) => ({ ...prev, height: val }));
+    setFieldTouched((prev) => ({ ...prev, height: true }));
+    const err = validateHeight(val);
+    setFieldErrors((prev) => ({ ...prev, height: err }));
+  };
+
+  const handleWeightChange = (val) => {
+    setHealthData((prev) => ({ ...prev, weight: val }));
+    setFieldTouched((prev) => ({ ...prev, weight: true }));
+    const err = validateWeight(val);
+    setFieldErrors((prev) => ({ ...prev, weight: err }));
+  };
+
+  const handleFitnessGoalChange = (val) => {
+    setHealthData((prev) => ({ ...prev, fitnessGoal: val }));
+    setFieldTouched((prev) => ({ ...prev, fitnessGoal: true }));
+    const err = validateFitnessGoal(val);
+    setFieldErrors((prev) => ({ ...prev, fitnessGoal: err }));
+  };
+
+  const handleExerciseExperienceChange = (val) => {
+    setHealthData((prev) => ({ ...prev, exerciseExperience: val }));
+    setFieldTouched((prev) => ({ ...prev, exerciseExperience: true }));
+    const err = validateExerciseExperience(val);
+    setFieldErrors((prev) => ({ ...prev, exerciseExperience: err }));
+  };
+
+  const handleHealthConsentChange = (checked) => {
+    setHealthConsent(checked);
+    setFieldTouched((prev) => ({ ...prev, healthConsent: true }));
+    setFieldErrors((prev) => ({ ...prev, healthConsent: checked ? '' : 'You must consent to health data storage to proceed.' }));
+  };
 
   useEffect(() => {
     loadPlans();
@@ -192,13 +346,45 @@ export default function Register() {
   const handleBasicSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
 
-    if (basicData.password !== basicData.confirmPassword) {
-      setError('Passwords do not match');
-      setLoading(false);
+    // Comprehensive validation across all basic details fields
+    const fnErr = validateFirstName(basicData.firstName);
+    const lnErr = validateLastName(basicData.lastName);
+    const emErr = validateEmail(basicData.email);
+    const phErr = validatePhone(basicData.mobile, 'Mobile number');
+    const dobErr = validateDateOfBirth(basicData.dateOfBirth);
+    const genErr = validateGender(basicData.gender);
+    const addErr = validateAddress(basicData.address);
+    const emgNameErr = validateEmergencyName(basicData.emergencyContactName);
+    const emgPhErr = validateEmergencyPhone(basicData.emergencyContactPhone, basicData.mobile);
+    const pwErr = validateRegistrationPassword(basicData.password);
+    const cpwErr = validateConfirmPassword(basicData.password, basicData.confirmPassword);
+
+    const stepErrors = {
+      firstName: fnErr,
+      lastName: lnErr,
+      email: emErr,
+      mobile: phErr,
+      dateOfBirth: dobErr,
+      gender: genErr,
+      address: addErr,
+      emergencyContactName: emgNameErr,
+      emergencyContactPhone: emgPhErr,
+      password: pwErr,
+      confirmPassword: cpwErr,
+    };
+
+    const touchedAll = Object.keys(stepErrors).reduce((acc, k) => ({ ...acc, [k]: true }), {});
+    setFieldTouched((prev) => ({ ...prev, ...touchedAll }));
+    setFieldErrors((prev) => ({ ...prev, ...stepErrors }));
+
+    const hasAnyError = Object.values(stepErrors).some(Boolean);
+    if (hasAnyError) {
+      setError('Please resolve all highlighted field errors before proceeding.');
       return;
     }
+
+    setLoading(true);
 
     try {
       const hashedPassword = await hashPassword(basicData.password);
@@ -218,6 +404,36 @@ export default function Register() {
   const handleHealthSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    const hErr = validateHeight(healthData.height);
+    const wErr = validateWeight(healthData.weight);
+    const gErr = validateFitnessGoal(healthData.fitnessGoal);
+    const expErr = validateExerciseExperience(healthData.exerciseExperience);
+    const consentErr = healthConsent ? '' : 'You must consent to health data storage to proceed.';
+
+    const healthErrors = {
+      height: hErr,
+      weight: wErr,
+      fitnessGoal: gErr,
+      exerciseExperience: expErr,
+      healthConsent: consentErr,
+    };
+
+    setFieldTouched((prev) => ({
+      ...prev,
+      height: true,
+      weight: true,
+      fitnessGoal: true,
+      exerciseExperience: true,
+      healthConsent: true,
+    }));
+    setFieldErrors((prev) => ({ ...prev, ...healthErrors }));
+
+    if (Object.values(healthErrors).some(Boolean)) {
+      setError('Please resolve all required health fields and provide your consent before proceeding.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -484,108 +700,348 @@ export default function Register() {
       </div>
 
       <div className="form-grid">
-        <label>
-          First Name *
-          <input
-            type="text"
-            value={basicData.firstName}
-            onChange={e => setBasicData({ ...basicData, firstName: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Last Name *
-          <input
-            type="text"
-            value={basicData.lastName}
-            onChange={e => setBasicData({ ...basicData, lastName: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Email *
-          <input
-            type="email"
-            value={basicData.email}
-            onChange={e => setBasicData({ ...basicData, email: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Mobile Number *
-          <input
-            type="tel"
-            value={basicData.mobile}
-            onChange={e => setBasicData({ ...basicData, mobile: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Date of Birth *
-          <input
-            type="date"
-            value={basicData.dateOfBirth}
-            onChange={e => setBasicData({ ...basicData, dateOfBirth: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Gender *
-          <select
-            value={basicData.gender}
-            onChange={e => setBasicData({ ...basicData, gender: e.target.value })}
-            required
-          >
-            <option value="">Select Gender</option>
-            <option value="male">Male</option>
-            <option value="female">Female</option>
-            <option value="other">Other</option>
-          </select>
-        </label>
-        <label className="full-width">
-          Address
-          <input
-            type="text"
-            value={basicData.address}
-            onChange={e => setBasicData({ ...basicData, address: e.target.value })}
-          />
-        </label>
-        <label>
-          Emergency Contact Name *
-          <input
-            type="text"
-            value={basicData.emergencyContactName}
-            onChange={e => setBasicData({ ...basicData, emergencyContactName: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Emergency Contact Phone *
-          <input
-            type="tel"
-            value={basicData.emergencyContactPhone}
-            onChange={e => setBasicData({ ...basicData, emergencyContactPhone: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Password *
-          <input
-            type="password"
-            value={basicData.password}
-            onChange={e => setBasicData({ ...basicData, password: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Confirm Password *
-          <input
-            type="password"
-            value={basicData.confirmPassword}
-            onChange={e => setBasicData({ ...basicData, confirmPassword: e.target.value })}
-            required
-          />
-        </label>
+        {/* First Name */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>First Name <span className="req-star">*</span></span>
+            {fieldTouched.firstName && !fieldErrors.firstName && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Valid
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <input
+              type="text"
+              value={basicData.firstName}
+              onChange={e => handleFirstNameChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, firstName: true }))}
+              placeholder="e.g. John"
+              className={fieldTouched.firstName && fieldErrors.firstName ? 'input-has-error' : fieldTouched.firstName && !fieldErrors.firstName ? 'input-is-valid' : ''}
+              required
+            />
+          </div>
+          {fieldTouched.firstName && fieldErrors.firstName && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.firstName}
+            </div>
+          )}
+        </div>
+
+        {/* Last Name */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Last Name <span className="req-star">*</span></span>
+            {fieldTouched.lastName && !fieldErrors.lastName && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Valid
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <input
+              type="text"
+              value={basicData.lastName}
+              onChange={e => handleLastNameChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, lastName: true }))}
+              placeholder="e.g. Doe"
+              className={fieldTouched.lastName && fieldErrors.lastName ? 'input-has-error' : fieldTouched.lastName && !fieldErrors.lastName ? 'input-is-valid' : ''}
+              required
+            />
+          </div>
+          {fieldTouched.lastName && fieldErrors.lastName && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.lastName}
+            </div>
+          )}
+        </div>
+
+        {/* Email */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Email Address <span className="req-star">*</span></span>
+            {fieldTouched.email && !fieldErrors.email && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Valid
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <input
+              type="email"
+              value={basicData.email}
+              onChange={e => handleEmailChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, email: true }))}
+              placeholder="e.g. name@domain.com"
+              className={fieldTouched.email && fieldErrors.email ? 'input-has-error' : fieldTouched.email && !fieldErrors.email ? 'input-is-valid' : ''}
+              required
+            />
+          </div>
+          {fieldTouched.email && fieldErrors.email && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.email}
+            </div>
+          )}
+        </div>
+
+        {/* Mobile Number */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Mobile Number <span className="req-star">*</span></span>
+            {fieldTouched.mobile && !fieldErrors.mobile && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Valid
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <input
+              type="tel"
+              maxLength={10}
+              value={basicData.mobile}
+              onChange={e => handleMobileChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, mobile: true }))}
+              placeholder="10-digit mobile (e.g. 9876543210)"
+              className={fieldTouched.mobile && fieldErrors.mobile ? 'input-has-error' : fieldTouched.mobile && !fieldErrors.mobile ? 'input-is-valid' : ''}
+              required
+            />
+          </div>
+          {fieldTouched.mobile && fieldErrors.mobile && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.mobile}
+            </div>
+          )}
+        </div>
+
+        {/* Date of Birth */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Date of Birth <span className="req-star">*</span></span>
+            {fieldTouched.dateOfBirth && !fieldErrors.dateOfBirth && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Valid
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <input
+              type="date"
+              value={basicData.dateOfBirth}
+              onChange={e => handleDobChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, dateOfBirth: true }))}
+              className={fieldTouched.dateOfBirth && fieldErrors.dateOfBirth ? 'input-has-error' : fieldTouched.dateOfBirth && !fieldErrors.dateOfBirth ? 'input-is-valid' : ''}
+              required
+            />
+          </div>
+          {fieldTouched.dateOfBirth && fieldErrors.dateOfBirth && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.dateOfBirth}
+            </div>
+          )}
+        </div>
+
+        {/* Gender */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Gender <span className="req-star">*</span></span>
+            {fieldTouched.gender && !fieldErrors.gender && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Valid
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <select
+              value={basicData.gender}
+              onChange={e => handleGenderChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, gender: true }))}
+              className={fieldTouched.gender && fieldErrors.gender ? 'input-has-error' : fieldTouched.gender && !fieldErrors.gender ? 'input-is-valid' : ''}
+              required
+            >
+              <option value="">Select Gender</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          {fieldTouched.gender && fieldErrors.gender && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.gender}
+            </div>
+          )}
+        </div>
+
+        {/* Address */}
+        <div className="form-field-group full-width">
+          <label className="form-field-label">
+            <span>Street Address</span>
+            <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
+          </label>
+          <div className="form-field-input-wrap">
+            <input
+              type="text"
+              value={basicData.address}
+              onChange={e => handleAddressChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, address: true }))}
+              placeholder="e.g. 12/4 Cross Street, Anna Nagar"
+              className={fieldTouched.address && fieldErrors.address ? 'input-has-error' : ''}
+            />
+          </div>
+          {fieldTouched.address && fieldErrors.address && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.address}
+            </div>
+          )}
+        </div>
+
+        {/* Emergency Contact Name */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Emergency Contact Name <span className="req-star">*</span></span>
+            {fieldTouched.emergencyContactName && !fieldErrors.emergencyContactName && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Valid
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <input
+              type="text"
+              value={basicData.emergencyContactName}
+              onChange={e => handleEmergencyNameChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, emergencyContactName: true }))}
+              placeholder="e.g. Jane Doe"
+              className={fieldTouched.emergencyContactName && fieldErrors.emergencyContactName ? 'input-has-error' : fieldTouched.emergencyContactName && !fieldErrors.emergencyContactName ? 'input-is-valid' : ''}
+              required
+            />
+          </div>
+          {fieldTouched.emergencyContactName && fieldErrors.emergencyContactName && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.emergencyContactName}
+            </div>
+          )}
+        </div>
+
+        {/* Emergency Contact Phone */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Emergency Contact Phone <span className="req-star">*</span></span>
+            {fieldTouched.emergencyContactPhone && !fieldErrors.emergencyContactPhone && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Valid
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <input
+              type="tel"
+              maxLength={10}
+              value={basicData.emergencyContactPhone}
+              onChange={e => handleEmergencyPhoneChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, emergencyContactPhone: true }))}
+              placeholder="10-digit alternate contact"
+              className={fieldTouched.emergencyContactPhone && fieldErrors.emergencyContactPhone ? 'input-has-error' : fieldTouched.emergencyContactPhone && !fieldErrors.emergencyContactPhone ? 'input-is-valid' : ''}
+              required
+            />
+          </div>
+          {fieldTouched.emergencyContactPhone && fieldErrors.emergencyContactPhone && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.emergencyContactPhone}
+            </div>
+          )}
+        </div>
+
+        {/* Password */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Create Password <span className="req-star">*</span></span>
+            {fieldTouched.password && !fieldErrors.password && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Strong
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap" style={{ position: 'relative' }}>
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={basicData.password}
+              onChange={e => handlePasswordChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, password: true }))}
+              placeholder="At least 8 chars with upper, lower, number, symbol"
+              className={fieldTouched.password && fieldErrors.password ? 'input-has-error' : fieldTouched.password && !fieldErrors.password ? 'input-is-valid' : ''}
+              style={{ paddingRight: '40px' }}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#86868b', cursor: 'pointer', padding: 0 }}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          {fieldTouched.password && fieldErrors.password && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.password}
+            </div>
+          )}
+          {basicData.password && (
+            <div className="password-criteria-box">
+              <div className={`password-criteria-item ${passwordCriteria.minLength ? 'met' : ''}`}>
+                {passwordCriteria.minLength ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
+                At least 8 characters
+              </div>
+              <div className={`password-criteria-item ${passwordCriteria.hasUpper && passwordCriteria.hasLower ? 'met' : ''}`}>
+                {passwordCriteria.hasUpper && passwordCriteria.hasLower ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
+                Upper & lower letters
+              </div>
+              <div className={`password-criteria-item ${passwordCriteria.hasNumber ? 'met' : ''}`}>
+                {passwordCriteria.hasNumber ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
+                At least 1 number
+              </div>
+              <div className={`password-criteria-item ${passwordCriteria.hasSpecial ? 'met' : ''}`}>
+                {passwordCriteria.hasSpecial ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
+                Special char (!@#$...)
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Confirm Password */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Confirm Password <span className="req-star">*</span></span>
+            {fieldTouched.confirmPassword && !fieldErrors.confirmPassword && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Match
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap" style={{ position: 'relative' }}>
+            <input
+              type={showConfirmPassword ? 'text' : 'password'}
+              value={basicData.confirmPassword}
+              onChange={e => handleConfirmPasswordChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, confirmPassword: true }))}
+              placeholder="Re-type your password"
+              className={fieldTouched.confirmPassword && fieldErrors.confirmPassword ? 'input-has-error' : fieldTouched.confirmPassword && !fieldErrors.confirmPassword ? 'input-is-valid' : ''}
+              style={{ paddingRight: '40px' }}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+              style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#86868b', cursor: 'pointer', padding: 0 }}
+            >
+              {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          {fieldTouched.confirmPassword && fieldErrors.confirmPassword && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.confirmPassword}
+            </div>
+          )}
+        </div>
       </div>
       <button type="submit" className="lime-btn" disabled={loading}>
         {loading ? <><Loader2 className="animate-spin"/> Saving...</> : <>Continue <ArrowRight/></>}
@@ -594,112 +1050,226 @@ export default function Register() {
   );
 
   const renderHealthDetails = () => (
-    <form onSubmit={handleHealthSubmit} className="registration-form">
+    <form onSubmit={handleHealthSubmit} className="registration-form" noValidate>
       <h2>Health & Fitness Information</h2>
       <p>Optional medical details may be left blank. Your gym uses these details to support your training; access is restricted to you and authorized administrators.</p>
-      <div className={`health-consent-card ${healthConsent ? 'is-consented' : ''}`}>
+      
+      <div className={`health-consent-card ${healthConsent ? 'is-consented' : ''} ${fieldTouched.healthConsent && fieldErrors.healthConsent ? 'input-has-error' : ''}`}>
         <label className="health-consent-label" htmlFor="health-consent-input">
           <input
             id="health-consent-input"
             type="checkbox"
             required
             checked={healthConsent}
-            onChange={e => setHealthConsent(e.target.checked)}
+            onChange={e => handleHealthConsentChange(e.target.checked)}
           />
           <div className="health-consent-text">
             <span className="health-consent-title">Health Data Consent <em className="required-star">*</em></span>
             <span className="health-consent-desc">I consent to the gym storing my health and fitness information for my membership.</span>
           </div>
         </label>
+        {fieldTouched.healthConsent && fieldErrors.healthConsent && (
+          <div className="field-error-msg" style={{ padding: '0 14px 10px' }}>
+            <AlertCircle size={13} /> {fieldErrors.healthConsent}
+          </div>
+        )}
       </div>
+
       <div className="form-grid">
-        <label>
-          Height (cm) *
-          <input
-            type="number"
-            value={healthData.height}
-            onChange={e => setHealthData({ ...healthData, height: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Weight (kg) *
-          <input
-            type="number"
-            value={healthData.weight}
-            onChange={e => setHealthData({ ...healthData, weight: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Fitness Goal *
-          <select
-            value={healthData.fitnessGoal}
-            onChange={e => setHealthData({ ...healthData, fitnessGoal: e.target.value })}
-            required
-          >
-            <option value="">Select Goal</option>
-            <option value="weight_loss">Weight Loss</option>
-            <option value="muscle_gain">Muscle Gain</option>
-            <option value="strength">Strength</option>
-            <option value="general_fitness">General Fitness</option>
-            <option value="flexibility">Flexibility</option>
-          </select>
-        </label>
-        <label>
-          Exercise Experience *
-          <select
-            value={healthData.exerciseExperience}
-            onChange={e => setHealthData({ ...healthData, exerciseExperience: e.target.value })}
-            required
-          >
-            <option value="">Select Experience</option>
-            <option value="beginner">Beginner</option>
-            <option value="intermediate">Intermediate</option>
-            <option value="advanced">Advanced</option>
-            <option value="not_applicable">Not Applicable</option>
-          </select>
-        </label>
-        <label>
-          Previous Diseases
-          <select
-            value={healthData.previousDiseases}
-            onChange={e => setHealthData({ ...healthData, previousDiseases: e.target.value })}
-          >
-            <option value="">None / Not Applicable</option>
-            <option value="diabetes">Diabetes</option>
-            <option value="hypertension">Hypertension</option>
-            <option value="heart_disease">Heart Disease</option>
-            <option value="asthma">Asthma</option>
-            <option value="other">Other</option>
-          </select>
-        </label>
-        <label>
-          Recent Operations
-          <select
-            value={healthData.recentOperations}
-            onChange={e => setHealthData({ ...healthData, recentOperations: e.target.value })}
-          >
-            <option value="">None / Not Applicable</option>
-            <option value="yes">Yes</option>
-          </select>
-        </label>
-        <label className="full-width">
-          Health Notes (Optional)
-          <textarea
-            value={healthData.healthNotes}
-            onChange={e => setHealthData({ ...healthData, healthNotes: e.target.value })}
-            rows={3}
-          />
-        </label>
-        <label className="full-width">
-          Physical Limitations (Optional)
-          <textarea
-            value={healthData.physicalLimitations}
-            onChange={e => setHealthData({ ...healthData, physicalLimitations: e.target.value })}
-            rows={3}
-          />
-        </label>
+        {/* Height */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Height (cm) <span className="req-star">*</span></span>
+            {fieldTouched.height && !fieldErrors.height && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Valid
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <input
+              type="number"
+              min={100}
+              max={250}
+              value={healthData.height}
+              onChange={e => handleHeightChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, height: true }))}
+              placeholder="e.g. 175"
+              className={fieldTouched.height && fieldErrors.height ? 'input-has-error' : fieldTouched.height && !fieldErrors.height ? 'input-is-valid' : ''}
+              required
+            />
+          </div>
+          {fieldTouched.height && fieldErrors.height && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.height}
+            </div>
+          )}
+        </div>
+
+        {/* Weight */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Weight (kg) <span className="req-star">*</span></span>
+            {fieldTouched.weight && !fieldErrors.weight && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Valid
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <input
+              type="number"
+              min={30}
+              max={300}
+              value={healthData.weight}
+              onChange={e => handleWeightChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, weight: true }))}
+              placeholder="e.g. 70"
+              className={fieldTouched.weight && fieldErrors.weight ? 'input-has-error' : fieldTouched.weight && !fieldErrors.weight ? 'input-is-valid' : ''}
+              required
+            />
+          </div>
+          {fieldTouched.weight && fieldErrors.weight && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.weight}
+            </div>
+          )}
+        </div>
+
+        {/* Fitness Goal */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Fitness Goal <span className="req-star">*</span></span>
+            {fieldTouched.fitnessGoal && !fieldErrors.fitnessGoal && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Selected
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <select
+              value={healthData.fitnessGoal}
+              onChange={e => handleFitnessGoalChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, fitnessGoal: true }))}
+              className={fieldTouched.fitnessGoal && fieldErrors.fitnessGoal ? 'input-has-error' : fieldTouched.fitnessGoal && !fieldErrors.fitnessGoal ? 'input-is-valid' : ''}
+              required
+            >
+              <option value="">Select Goal</option>
+              <option value="weight_loss">Weight Loss</option>
+              <option value="muscle_gain">Muscle Gain</option>
+              <option value="strength">Strength</option>
+              <option value="general_fitness">General Fitness</option>
+              <option value="flexibility">Flexibility</option>
+            </select>
+          </div>
+          {fieldTouched.fitnessGoal && fieldErrors.fitnessGoal && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.fitnessGoal}
+            </div>
+          )}
+        </div>
+
+        {/* Exercise Experience */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Exercise Experience <span className="req-star">*</span></span>
+            {fieldTouched.exerciseExperience && !fieldErrors.exerciseExperience && (
+              <span className="field-success-msg" style={{ margin: 0 }}>
+                <Check size={12} /> Selected
+              </span>
+            )}
+          </label>
+          <div className="form-field-input-wrap">
+            <select
+              value={healthData.exerciseExperience}
+              onChange={e => handleExerciseExperienceChange(e.target.value)}
+              onBlur={() => setFieldTouched(p => ({ ...p, exerciseExperience: true }))}
+              className={fieldTouched.exerciseExperience && fieldErrors.exerciseExperience ? 'input-has-error' : fieldTouched.exerciseExperience && !fieldErrors.exerciseExperience ? 'input-is-valid' : ''}
+              required
+            >
+              <option value="">Select Experience</option>
+              <option value="beginner">Beginner</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="advanced">Advanced</option>
+              <option value="not_applicable">Not Applicable</option>
+            </select>
+          </div>
+          {fieldTouched.exerciseExperience && fieldErrors.exerciseExperience && (
+            <div className="field-error-msg">
+              <AlertCircle size={13} /> {fieldErrors.exerciseExperience}
+            </div>
+          )}
+        </div>
+
+        {/* Previous Diseases */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Previous Diseases</span>
+            <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
+          </label>
+          <div className="form-field-input-wrap">
+            <select
+              value={healthData.previousDiseases}
+              onChange={e => setHealthData({ ...healthData, previousDiseases: e.target.value })}
+            >
+              <option value="">None / Not Applicable</option>
+              <option value="diabetes">Diabetes</option>
+              <option value="hypertension">Hypertension</option>
+              <option value="heart_disease">Heart Disease</option>
+              <option value="asthma">Asthma</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Recent Operations */}
+        <div className="form-field-group">
+          <label className="form-field-label">
+            <span>Recent Operations</span>
+            <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
+          </label>
+          <div className="form-field-input-wrap">
+            <select
+              value={healthData.recentOperations}
+              onChange={e => setHealthData({ ...healthData, recentOperations: e.target.value })}
+            >
+              <option value="">None / Not Applicable</option>
+              <option value="yes">Yes</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Health Notes */}
+        <div className="form-field-group full-width">
+          <label className="form-field-label">
+            <span>Health Notes</span>
+            <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
+          </label>
+          <div className="form-field-input-wrap">
+            <textarea
+              value={healthData.healthNotes}
+              onChange={e => setHealthData({ ...healthData, healthNotes: e.target.value })}
+              placeholder="Any medical conditions or notes we should be aware of..."
+              rows={3}
+            />
+          </div>
+        </div>
+
+        {/* Physical Limitations */}
+        <div className="form-field-group full-width">
+          <label className="form-field-label">
+            <span>Physical Limitations</span>
+            <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
+          </label>
+          <div className="form-field-input-wrap">
+            <textarea
+              value={healthData.physicalLimitations}
+              onChange={e => setHealthData({ ...healthData, physicalLimitations: e.target.value })}
+              placeholder="e.g. Lower back pain, shoulder mobility restrictions..."
+              rows={3}
+            />
+          </div>
+        </div>
       </div>
       <div className="form-actions">
         <button type="button" className="outline-btn" onClick={() => setCurrentStep(0)}>

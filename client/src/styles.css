@@ -5037,6 +5037,114 @@ tbody tr.selected td {
   box-shadow: 0 0 0 3px var(--input-focus-ring);
 }
 
+/* Strict Real-Time Data Validation Styles */
+.form-field-group {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  margin-bottom: 4px;
+}
+
+.form-field-group.full-width {
+  grid-column: 1 / -1;
+}
+
+.form-field-label {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  margin-bottom: 6px !important;
+  color: #a5ada0 !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+}
+
+.form-field-label .req-star {
+  color: #f87171;
+  margin-left: 3px;
+  font-weight: 800;
+}
+
+.form-field-input-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.form-field-input-wrap .valid-check-icon {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--lime);
+  pointer-events: none;
+}
+
+.input-has-error,
+.registration-form input.input-has-error,
+.registration-form select.input-has-error,
+.registration-form textarea.input-has-error {
+  border-color: #ef4444 !important;
+  background: rgba(239, 68, 68, 0.06) !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.22) !important;
+}
+
+.input-is-valid,
+.registration-form input.input-is-valid,
+.registration-form select.input-is-valid {
+  border-color: rgba(201, 255, 24, 0.5) !important;
+}
+
+.field-error-msg {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #f87171;
+  font-size: 11.5px;
+  font-weight: 500;
+  margin-top: 5px;
+  line-height: 1.35;
+  animation: fadeIn 0.15s ease forwards;
+}
+
+.field-success-msg {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--lime);
+  font-size: 11.5px;
+  font-weight: 500;
+  margin-top: 5px;
+  line-height: 1.35;
+  animation: fadeIn 0.15s ease forwards;
+}
+
+.password-criteria-box {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 12px;
+}
+
+.password-criteria-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #71717a;
+  transition: color 0.18s ease;
+}
+
+.password-criteria-item.met {
+  color: var(--lime);
+  font-weight: 600;
+}
+
 .form-actions {
   display: flex;
   gap: 12px;

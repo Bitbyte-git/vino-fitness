@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Crown, Headphones,
   Dumbbell, UserRound, Fingerprint, Phone, CheckCircle2, KeyRound,
-  MessageSquare, ShieldCheck, RefreshCw
+  MessageSquare, ShieldCheck, RefreshCw, AlertCircle, Check
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Brand } from '../components/Brand';
 import { hashPassword } from '../utils/crypto';
 import api from '../services/api';
+import { validateEmail, validateLoginPassword, validatePhone, validateOtp } from '../utils/validation';
 import '../luxury-pages.css';
 
 const DEMO_ACCOUNTS = [
@@ -43,6 +44,38 @@ export default function Login() {
   const [forgotError, setForgotError] = useState('');
   const [forgotSuccess, setForgotSuccess] = useState('');
   const [isVerified, setIsVerified] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [fieldTouched, setFieldTouched] = useState({});
+
+  const handleEmailChange = (val) => {
+    setEmail(val);
+    setFieldTouched((prev) => ({ ...prev, email: true }));
+    const err = validateEmail(val);
+    setFieldErrors((prev) => ({ ...prev, email: err }));
+  };
+
+  const handlePasswordChange = (val) => {
+    setPassword(val);
+    setFieldTouched((prev) => ({ ...prev, password: true }));
+    const err = validateLoginPassword(val);
+    setFieldErrors((prev) => ({ ...prev, password: err }));
+  };
+
+  const handleForgotMobileChange = (val) => {
+    const clean = val.replace(/\D/g, '').slice(0, 10);
+    setForgotMobile(clean);
+    setFieldTouched((prev) => ({ ...prev, forgotMobile: true }));
+    const err = validatePhone(clean, 'Mobile number');
+    setFieldErrors((prev) => ({ ...prev, forgotMobile: err }));
+  };
+
+  const handleEnteredOtpChange = (val) => {
+    const clean = val.replace(/\D/g, '').slice(0, 6);
+    setEnteredOtp(clean);
+    setFieldTouched((prev) => ({ ...prev, enteredOtp: true }));
+    const err = validateOtp(clean);
+    setFieldErrors((prev) => ({ ...prev, enteredOtp: err }));
+  };
 
   const signIn = async (credentials) => {
     setError('');
@@ -72,10 +105,19 @@ export default function Login() {
 
   const submit = async (e) => {
     e.preventDefault();
+    const emailErr = validateEmail(email);
+    const passwordErr = validateLoginPassword(password);
+    setFieldTouched((prev) => ({ ...prev, email: true, password: true }));
+    setFieldErrors((prev) => ({ ...prev, email: emailErr, password: passwordErr }));
+    if (emailErr || passwordErr) {
+      return;
+    }
     await signIn({ email, password, role });
   };
 
   const useDemo = async (account) => {
+    setFieldErrors({});
+    setFieldTouched({});
     setRole(account.role);
     setEmail(account.email);
     setPassword(account.password);
@@ -88,9 +130,12 @@ export default function Login() {
     setForgotError('');
     setForgotSuccess('');
 
-    const cleanPhone = forgotMobile.replace(/\D/g, '').slice(-10);
-    if (cleanPhone.length !== 10) {
-      setForgotError('Please enter a valid 10-digit mobile number.');
+    const cleanPhone = forgotMobile.replace(/\D/g, '').slice(0, 10);
+    const phoneErr = validatePhone(cleanPhone, 'Mobile number');
+    setFieldTouched((prev) => ({ ...prev, forgotMobile: true }));
+    setFieldErrors((prev) => ({ ...prev, forgotMobile: phoneErr }));
+    if (phoneErr) {
+      setForgotError(phoneErr);
       return;
     }
 
@@ -151,9 +196,12 @@ export default function Login() {
     if (e) e.preventDefault();
     setForgotError('');
 
-    const cleanOtp = enteredOtp.trim();
-    if (!cleanOtp) {
-      setForgotError('Please enter the 6-digit OTP code.');
+    const cleanOtp = enteredOtp.replace(/\D/g, '').slice(0, 6);
+    const otpErr = validateOtp(cleanOtp);
+    setFieldTouched((prev) => ({ ...prev, enteredOtp: true }));
+    setFieldErrors((prev) => ({ ...prev, enteredOtp: otpErr }));
+    if (otpErr) {
+      setForgotError(otpErr);
       return;
     }
 
@@ -187,6 +235,8 @@ export default function Login() {
     setForgotError('');
     setForgotSuccess('');
     setIsVerified(false);
+    setFieldErrors({});
+    setFieldTouched({});
   };
 
   return (
@@ -265,24 +315,38 @@ export default function Login() {
 
             {/* STEP 1: ENTER MOBILE NUMBER */}
             {forgotStep === 'phone' ? (
-              <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label style={{ fontSize: '11px', color: '#86868b', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
-                    Mobile Number
+              <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} noValidate>
+                <div className="form-field-group">
+                  <label className="form-field-label">
+                    <span>Mobile Number <span className="req-star">*</span></span>
+                    {fieldTouched.forgotMobile && !fieldErrors.forgotMobile && (
+                      <span style={{ color: 'var(--lime)', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                        <Check size={12} /> Valid
+                      </span>
+                    )}
                   </label>
-                  <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '0 14px' }}>
+                  <div
+                    className={`form-field-input-wrap ${fieldTouched.forgotMobile && fieldErrors.forgotMobile ? 'input-has-error' : fieldTouched.forgotMobile && !fieldErrors.forgotMobile ? 'input-is-valid' : ''}`}
+                    style={{ display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '0 14px' }}
+                  >
                     <span style={{ fontSize: '13px', color: '#86868b', marginRight: '8px', fontWeight: 600 }}>+91</span>
                     <input
                       type="tel"
                       maxLength={10}
                       value={forgotMobile}
-                      onChange={(e) => setForgotMobile(e.target.value.replace(/\D/g, ''))}
+                      onChange={(e) => handleForgotMobileChange(e.target.value)}
+                      onBlur={() => setFieldTouched((prev) => ({ ...prev, forgotMobile: true }))}
                       required
                       autoFocus
                       placeholder="e.g. 9876543210"
                       style={{ width: '100%', background: 'none', border: 'none', padding: '12px 0', color: '#ffffff', fontSize: '14px', outline: 'none' }}
                     />
                   </div>
+                  {fieldTouched.forgotMobile && fieldErrors.forgotMobile && (
+                    <div className="field-error-msg">
+                      <AlertCircle size={13} /> {fieldErrors.forgotMobile}
+                    </div>
+                  )}
                 </div>
 
                 <button
@@ -300,7 +364,7 @@ export default function Login() {
               </form>
             ) : (
               /* STEP 2: ENTER OTP */
-              <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} noValidate>
                 {/* Test OTP Helper Banner */}
                 {generatedOtp && (
                   <div style={{ background: 'rgba(201,255,24,0.06)', border: '1px solid rgba(201,255,24,0.2)', borderRadius: '10px', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
@@ -309,7 +373,7 @@ export default function Login() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setEnteredOtp(generatedOtp)}
+                      onClick={() => { setEnteredOtp(generatedOtp); setFieldTouched((prev) => ({ ...prev, enteredOtp: true })); setFieldErrors((prev) => ({ ...prev, enteredOtp: '' })); }}
                       style={{ background: 'rgba(201,255,24,0.15)', border: '1px solid var(--lime)', color: 'var(--lime)', borderRadius: '6px', padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
                     >
                       Auto-fill
@@ -317,18 +381,20 @@ export default function Login() {
                   </div>
                 )}
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label style={{ fontSize: '11px', color: '#86868b', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600, textAlign: 'center' }}>
-                    Enter 6-Digit OTP
+                <div className="form-field-group">
+                  <label className="form-field-label" style={{ justifyContent: 'center' }}>
+                    <span>Enter 6-Digit OTP <span className="req-star">*</span></span>
                   </label>
                   <input
                     type="text"
                     maxLength={6}
                     value={enteredOtp}
-                    onChange={(e) => setEnteredOtp(e.target.value.replace(/\D/g, ''))}
+                    onChange={(e) => handleEnteredOtpChange(e.target.value)}
+                    onBlur={() => setFieldTouched((prev) => ({ ...prev, enteredOtp: true }))}
                     required
                     autoFocus
                     placeholder="••••••"
+                    className={fieldTouched.enteredOtp && fieldErrors.enteredOtp ? 'input-has-error' : fieldTouched.enteredOtp && !fieldErrors.enteredOtp ? 'input-is-valid' : ''}
                     style={{
                       width: '100%',
                       boxSizing: 'border-box',
@@ -344,6 +410,11 @@ export default function Login() {
                       outline: 'none'
                     }}
                   />
+                  {fieldTouched.enteredOtp && fieldErrors.enteredOtp && (
+                    <div className="field-error-msg" style={{ justifyContent: 'center' }}>
+                      <AlertCircle size={13} /> {fieldErrors.enteredOtp}
+                    </div>
+                  )}
                 </div>
 
                 <button
@@ -400,22 +471,43 @@ export default function Login() {
               </div>
             )}
 
-            <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '11px', color: '#86868b', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>Email</label>
+            <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} noValidate>
+              <div className="form-field-group">
+                <label className="form-field-label">
+                  <span>Email Address <span className="req-star">*</span></span>
+                  {fieldTouched.email && !fieldErrors.email && (
+                    <span style={{ color: 'var(--lime)', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                      <Check size={12} /> Valid
+                    </span>
+                  )}
+                </label>
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => handleEmailChange(e.target.value)}
+                  onBlur={() => setFieldTouched((prev) => ({ ...prev, email: true }))}
                   required
-                  placeholder="e.g. vinofitness@gmail.com"
+                  placeholder="e.g. member@pulsefit.com"
+                  className={fieldTouched.email && fieldErrors.email ? 'input-has-error' : fieldTouched.email && !fieldErrors.email ? 'input-is-valid' : ''}
                   style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '12px 14px', color: '#ffffff', fontSize: '13px', outline: 'none' }}
                 />
+                {fieldTouched.email && fieldErrors.email && (
+                  <div className="field-error-msg">
+                    <AlertCircle size={13} /> {fieldErrors.email}
+                  </div>
+                )}
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div className="form-field-group">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={{ fontSize: '11px', color: '#86868b', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>Password</label>
+                  <label className="form-field-label" style={{ marginBottom: 0 }}>
+                    <span>Password <span className="req-star">*</span></span>
+                    {fieldTouched.password && !fieldErrors.password && (
+                      <span style={{ color: 'var(--lime)', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '3px', marginLeft: '6px' }}>
+                        <Check size={12} /> Valid
+                      </span>
+                    )}
+                  </label>
                   <button
                     type="button"
                     onClick={() => { setForgotMode(true); setForgotStep('phone'); setForgotError(''); setForgotSuccess(''); }}
@@ -424,13 +516,15 @@ export default function Login() {
                     Forgot Password?
                   </button>
                 </div>
-                <div style={{ position: 'relative' }}>
+                <div style={{ position: 'relative', marginTop: '6px' }}>
                   <input
                     type={show ? 'text' : 'password'}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => handlePasswordChange(e.target.value)}
+                    onBlur={() => setFieldTouched((prev) => ({ ...prev, password: true }))}
                     required
                     placeholder="Enter your password"
+                    className={fieldTouched.password && fieldErrors.password ? 'input-has-error' : fieldTouched.password && !fieldErrors.password ? 'input-is-valid' : ''}
                     style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '12px 40px 12px 14px', color: '#ffffff', fontSize: '13px', outline: 'none' }}
                   />
                   <button
@@ -441,6 +535,11 @@ export default function Login() {
                     {show ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
+                {fieldTouched.password && fieldErrors.password && (
+                  <div className="field-error-msg">
+                    <AlertCircle size={13} /> {fieldErrors.password}
+                  </div>
+                )}
               </div>
 
               <button
