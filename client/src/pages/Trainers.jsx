@@ -101,7 +101,7 @@ export default function Trainers() {
 
           {/* Minimalist Note Bar */}
           <div className="luxury-note-bar">
-            Coaches available on the gym floor during all active shift hours • <strong>5–10 AM</strong> & <strong>5–9 PM</strong>
+            Coaches available on the gym floor during all active shift hours • <strong>5 AM – 10 AM</strong> & <strong>5 PM – 9 PM</strong>
           </div>
         </div>
       </div>

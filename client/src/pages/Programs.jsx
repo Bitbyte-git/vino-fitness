@@ -31,7 +31,7 @@ const programs = [
     points: [
       'Heart-rate guided pacing on Concept2 rowers and air bikes',
       'Dynamic kettlebells, battle ropes & plyometric boxes',
-      'Scheduled in morning (5–10 AM) & evening (5–9 PM) batches'
+      'Scheduled in morning (5 AM – 10 AM) & evening (5 PM – 9 PM) batches'
     ],
     protocol: ['Assault Bike 40s/20s', 'Battle Ropes 45s', 'Kettlebell Swings 20 reps', 'Box Jumps 15 reps']
   },
@@ -193,7 +193,7 @@ export default function Programs() {
 
           {/* Minimalist Note Bar */}
           <div className="luxury-note-bar">
-            Coached floor supervision included in every session • <strong>Morning 5–10 AM</strong> & <strong>Evening 5–9 PM</strong>
+            Coached floor supervision included in every session • <strong>Morning 5 AM – 10 AM</strong> & <strong>Evening 5 PM – 9 PM</strong>
           </div>
         </div>
       </div>

@@ -256,8 +256,8 @@ async function sync() {
           openTime: '05:00',
           closeTime: '21:00',
           sessions: [
-            { name: 'Morning Class', startTime: '05:00', endTime: '10:00' },
-            { name: 'Evening Class', startTime: '17:00', endTime: '21:00' },
+            { name: 'Morning Session', startTime: '05:00', endTime: '10:00' },
+            { name: 'Evening Session', startTime: '17:00', endTime: '21:00' },
           ],
         },
       },
