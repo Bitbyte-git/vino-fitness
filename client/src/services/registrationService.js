@@ -10,6 +10,7 @@ export const registrationService = {
     const response = await api.post('/registration/basic-details', data, withRegistrationToken());
     if (response.data.data?.registrationToken) {
       localStorage.setItem('registrationToken', response.data.data.registrationToken);
+      localStorage.setItem('registrationTokenTime', String(Date.now()));
     }
     return response;
   },
@@ -22,7 +23,10 @@ export const registrationService = {
   cancelCheckout: () => api.post('/registration/cancel-checkout', {}, withRegistrationToken()),
   resume: async (data) => {
     const response = await api.post('/registration/resume', data);
-    localStorage.setItem('registrationToken', response.data.data.registrationToken);
+    if (response.data.data?.registrationToken) {
+      localStorage.setItem('registrationToken', response.data.data.registrationToken);
+      localStorage.setItem('registrationTokenTime', String(Date.now()));
+    }
     return response;
   },
   saveSelection: (data) => api.post('/registration/selection', data, withRegistrationToken()),

@@ -36,16 +36,33 @@ api.interceptors.response.use(
     const originalRequest = error.config;
     if (!originalRequest) return Promise.reject(error);
 
-    const isAuthRequest = /\/auth\/(login|register|refresh|me)/.test(originalRequest.url || '');
-    if (error.response?.status === 401 && !isAuthRequest && !originalRequest._retry) {
+    // Registration endpoints and public auth endpoints must never trigger session token refresh
+    const isNonAuthRequest = /\/(auth\/(login|register|refresh|me|forgot-password)|registration\/)/.test(originalRequest.url || '');
+    if (error.response?.status === 401 && !isNonAuthRequest && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
+        const storedRefreshToken = localStorage.getItem('refreshToken');
+        // If there is no stored refresh token, do not attempt to refresh
+        if (!storedRefreshToken) {
+          setAuthToken(null);
+          return Promise.reject(error);
+        }
+
         if (!refreshPromise) {
-          refreshPromise = axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true })
+          refreshPromise = axios.post(
+            `${API_BASE_URL}/auth/refresh`,
+            { refreshToken: storedRefreshToken },
+            { withCredentials: true }
+          )
             .then((refreshResponse) => {
               const newAccessToken = refreshResponse.data?.data?.accessToken;
+              const newRefreshToken = refreshResponse.data?.data?.refreshToken;
               if (newAccessToken) {
                 setAuthToken(newAccessToken);
+              }
+              if (newRefreshToken) {
+                localStorage.setItem('refreshToken', newRefreshToken);
+                localStorage.setItem('refreshTokenTime', String(Date.now()));
               }
               setTimeout(() => {
                 refreshPromise = undefined;
@@ -54,6 +71,8 @@ api.interceptors.response.use(
             })
             .catch((refreshError) => {
               setAuthToken(null);
+              localStorage.removeItem('refreshToken');
+              localStorage.removeItem('refreshTokenTime');
               refreshPromise = undefined;
               throw refreshError;
             });
@@ -67,6 +86,7 @@ api.interceptors.response.use(
         setAuthToken(null);
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
+        localStorage.removeItem('refreshTokenTime');
         const currentPath = window.location.pathname;
         const isPublicPath = /^\/(login|register|programs|pricing|about|contact|privacy|terms|docs|api-docs)?$/.test(currentPath);
         if (!isPublicPath && !currentPath.startsWith('/login') && !currentPath.startsWith('/register')) {

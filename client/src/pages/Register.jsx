@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Loader2, User, Heart, CreditCard, Calendar, UserCheck, ShieldCheck, Edit3, Clock, Sparkles, Activity, CheckCircle2, Camera, Upload, Trash2, ChevronLeft, ChevronRight, Cloud, CloudUpload, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { registrationService } from '../services';
 import { openRazorpayCheckout } from '../services/razorpay';
@@ -36,12 +36,16 @@ const STEPS = [
 
 export default function Register() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const avatarScrollRef = useRef(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarUploadNotice, setAvatarUploadNotice] = useState('');
+  const [resumeEmail, setResumeEmail] = useState('');
+  const [resumePassword, setResumePassword] = useState('');
+  const [resumeShowPassword, setResumeShowPassword] = useState(false);
 
   const scrollAvatars = (direction) => {
     if (avatarScrollRef.current) {
@@ -89,7 +93,7 @@ export default function Register() {
       e.target.value = '';
     }
   };
-  
+
   // Form data
   const [basicData, setBasicData] = useState({
     email: '',
@@ -314,35 +318,53 @@ export default function Register() {
 
   useEffect(() => {
     loadPlans();
-    restoreDraft();
+    restoreDraft(true); // silent restore on initial mount
   }, []);
 
-  const restoreDraft = async () => {
-    if (!localStorage.getItem('registrationToken')) return;
+  useEffect(() => {
+    if (searchParams.get('resume') === 'true') {
+      setResumeMode(true);
+    }
+  }, [searchParams]);
+
+  const restoreDraft = async (silent = false) => {
+    const token = localStorage.getItem('registrationToken');
+    if (!token) return;
+
     try {
       const response = await registrationService.getSummary();
-      const draft = response.data.data;
+      const draft = response.data?.data;
+      if (!draft) return;
+
       const details = draft.basicDetails || {};
+      const nameParts = (details.fullName || '').trim().split(/\s+/);
+      const parsedFirstName = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : nameParts[0] || '';
+      const parsedLastName = nameParts.length > 1 ? nameParts.slice(-1)[0] : '';
+
       setBasicData((current) => ({
         ...current,
-        email: draft.email || '',
-        firstName: details.fullName?.split(' ').slice(0, -1).join(' ') || '',
-        lastName: details.fullName?.split(' ').slice(-1).join(' ') || '',
-        dateOfBirth: details.dateOfBirth?.slice(0, 10) || '',
-        gender: details.gender || '',
-        mobile: details.mobileNumber || '',
-        address: details.address || '',
-        emergencyContactName: details.emergencyContactName || '',
-        emergencyContactPhone: details.emergencyContactPhone || '',
-        profilePicture: details.profilePicture || '',
+        email: draft.email || current.email,
+        firstName: parsedFirstName || current.firstName,
+        lastName: parsedLastName || current.lastName,
+        dateOfBirth: details.dateOfBirth?.slice(0, 10) || current.dateOfBirth,
+        gender: details.gender || current.gender,
+        mobile: details.mobileNumber || current.mobile,
+        address: details.address || current.address,
+        emergencyContactName: details.emergencyContactName || current.emergencyContactName,
+        emergencyContactPhone: details.emergencyContactPhone || current.emergencyContactPhone,
+        profilePicture: details.profilePicture || current.profilePicture,
       }));
-      if (draft.healthDetails) setHealthData((current) => ({ ...current, ...draft.healthDetails }));
+
+      if (draft.healthDetails) {
+        setHealthData((current) => ({ ...current, ...draft.healthDetails }));
+      }
       setSelectedPlan(draft.selection?.plan || null);
       setSelectedSlot(draft.selection?.slot || null);
       setSelectedTrainer(draft.selection?.trainer || null);
       setRegistrationStatus(draft.status);
-      if (['pending_payment', 'completed'].includes(draft.status)) setCurrentStep(5);
+
       if (['pending_payment', 'completed'].includes(draft.status)) {
+        setCurrentStep(5);
         setCompleted(true);
       } else if (draft.selection?.plan && draft.selection?.slot) {
         setCurrentStep(5);
@@ -350,10 +372,17 @@ export default function Register() {
         await loadTrainers(draft.selection.slot?._id);
       } else if (draft.healthDetails?.height) {
         setCurrentStep(2);
+      } else if (draft.basicDetails?.fullName) {
+        setCurrentStep(1);
       }
     } catch (err) {
-      if ([404, 410].includes(err.response?.status)) localStorage.removeItem('registrationToken');
-      setError(err.response?.data?.error || 'Could not resume the saved registration. Start again.');
+      if ([401, 404, 410].includes(err.response?.status)) {
+        localStorage.removeItem('registrationToken');
+        localStorage.removeItem('registrationTokenTime');
+      }
+      if (!silent) {
+        setError(err.response?.data?.error || 'Could not resume the saved registration. Start again.');
+      }
     }
   };
 
@@ -583,14 +612,30 @@ export default function Register() {
   };
   const resume = async (event) => {
     event.preventDefault(); setLoading(true); setError('');
-    try {
-      const hashedPassword = await hashPassword(basicData.password);
-      await registrationService.resume({ email: basicData.email, password: hashedPassword });
-      await restoreDraft();
-      setResumeMode(false);
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+
+    const targetEmail = (resumeEmail || basicData.email || '').trim().toLowerCase();
+    const targetPassword = resumePassword || basicData.password;
+
+    if (!targetEmail || !targetPassword) {
+      setError('Please enter both your registration email and password.');
+      setLoading(false);
+      return;
     }
-    catch (err) { setError(err.response?.data?.error || 'Unable to resume registration'); }
-    finally { setLoading(false); }
+
+    try {
+      const hashedPassword = await hashPassword(targetPassword);
+      await registrationService.resume({ email: targetEmail, password: hashedPassword });
+      await restoreDraft(false);
+      setResumeMode(false);
+      setResumePassword('');
+    } catch (err) {
+      setError(err.response?.data?.error || err.message || 'Unable to resume registration. Please check your credentials.');
+    } finally {
+      setLoading(false);
+    }
   };
   const renderBasicDetails = () => (
     <form onSubmit={handleBasicSubmit} className="registration-form">
@@ -653,8 +698,8 @@ export default function Register() {
               <p className="profile-status-desc">
                 {basicData.profilePicture
                   ? (basicData.profilePicture?.includes('cloudinary.com')
-                      ? 'Real user image stored in Cloudinary! This picture will appear on the attendance screen.'
-                      : 'Great choice! This image will appear on the attendance screen when you punch in or out.')
+                    ? 'Real user image stored in Cloudinary! This picture will appear on the attendance screen.'
+                    : 'Great choice! This image will appear on the attendance screen when you punch in or out.')
                   : 'Select an avatar from the studio collection or upload your real photo to Cloudinary.'}
               </p>
               {avatarUploadNotice && (
@@ -1094,7 +1139,7 @@ export default function Register() {
         </div>
       </div>
       <button type="submit" className="lime-btn" disabled={loading}>
-        {loading ? <><Loader2 className="animate-spin"/> Saving...</> : <>Continue <ArrowRight/></>}
+        {loading ? <><Loader2 className="animate-spin" /> Saving...</> : <>Continue <ArrowRight /></>}
       </button>
     </form>
   );
@@ -1103,7 +1148,7 @@ export default function Register() {
     <form onSubmit={handleHealthSubmit} className="registration-form" noValidate>
       <h2>Health & Fitness Information</h2>
       <p>Optional medical details may be left blank. Your gym uses these details to support your training; access is restricted to you and authorized administrators.</p>
-      
+
       <div className={`health-consent-card ${healthConsent ? 'is-consented' : ''} ${fieldTouched.healthConsent && fieldErrors.healthConsent ? 'input-has-error' : ''}`}>
         <label className="health-consent-label" htmlFor="health-consent-input">
           <input
@@ -1323,10 +1368,10 @@ export default function Register() {
       </div>
       <div className="form-actions">
         <button type="button" className="outline-btn" onClick={() => setCurrentStep(0)}>
-          <ArrowLeft/> Back
+          <ArrowLeft /> Back
         </button>
         <button type="submit" className="lime-btn" disabled={loading}>
-          {loading ? <><Loader2 className="animate-spin"/> Saving...</> : <>Continue <ArrowRight/></>}
+          {loading ? <><Loader2 className="animate-spin" /> Saving...</> : <>Continue <ArrowRight /></>}
         </button>
       </div>
     </form>
@@ -1348,7 +1393,7 @@ export default function Register() {
             <p className="description">{plan.description}</p>
             <ul>
               {plan.facilities?.map((facility, i) => (
-                <li key={i}><Check size={16}/> {facility}</li>
+                <li key={i}><Check size={16} /> {facility}</li>
               ))}
             </ul>
           </div>
@@ -1356,7 +1401,7 @@ export default function Register() {
       </div>
       <div className="form-actions">
         <button type="button" className="outline-btn" onClick={() => setCurrentStep(1)}>
-          <ArrowLeft/> Back
+          <ArrowLeft /> Back
         </button>
       </div>
     </div>
@@ -1382,7 +1427,7 @@ export default function Register() {
       </div>
       <div className="form-actions">
         <button type="button" className="outline-btn" onClick={() => setCurrentStep(2)}>
-          <ArrowLeft/> Back
+          <ArrowLeft /> Back
         </button>
       </div>
     </div>
@@ -1407,7 +1452,7 @@ export default function Register() {
       </div>
       <div className="form-actions">
         <button type="button" className="outline-btn" onClick={() => setCurrentStep(3)}>
-          <ArrowLeft/> Back
+          <ArrowLeft /> Back
         </button>
         <button type="button" className="ghost-btn" onClick={handleSkipTrainer}>
           Skip for now
@@ -1472,7 +1517,7 @@ export default function Register() {
             <div className="review-notice-tag">ZERO HARDWARE ENROLLMENT REQUIRED</div>
             <h4>Instant Digital Activation & Secure Razorpay Checkout</h4>
             <p>
-              Fingerprint enrollment is not required. Save your registration, then pay securely with Razorpay. 
+              Fingerprint enrollment is not required. Save your registration, then pay securely with Razorpay.
               Your membership activates after payment verification. Capacity is confirmed during activation.
             </p>
           </div>
@@ -1487,9 +1532,9 @@ export default function Register() {
                 <User size={18} className="review-title-icon" />
                 <span>Personal Details</span>
               </div>
-              <button 
-                type="button" 
-                className="review-edit-btn" 
+              <button
+                type="button"
+                className="review-edit-btn"
                 onClick={() => setCurrentStep(0)}
                 title="Edit Personal Details"
               >
@@ -1556,9 +1601,9 @@ export default function Register() {
                 <Activity size={18} className="review-title-icon" />
                 <span>Health Details</span>
               </div>
-              <button 
-                type="button" 
-                className="review-edit-btn" 
+              <button
+                type="button"
+                className="review-edit-btn"
                 onClick={() => setCurrentStep(1)}
                 title="Edit Health Details"
               >
@@ -1616,9 +1661,9 @@ export default function Register() {
                 <Sparkles size={18} className="review-title-icon" />
                 <span>Membership</span>
               </div>
-              <button 
-                type="button" 
-                className="review-edit-btn" 
+              <button
+                type="button"
+                className="review-edit-btn"
                 onClick={() => setCurrentStep(2)}
                 title="Change Membership Plan"
               >
@@ -1695,10 +1740,10 @@ export default function Register() {
           <button type="button" className="outline-btn" onClick={() => setCurrentStep(4)}>
             <ArrowLeft size={16} /> Back
           </button>
-          <button 
-            type="button" 
-            className="lime-btn review-pay-btn" 
-            onClick={handleCompleteRegistration} 
+          <button
+            type="button"
+            className="lime-btn review-pay-btn"
+            onClick={handleCompleteRegistration}
             disabled={loading || !selectedPlan || !selectedSlot}
           >
             {loading ? (
@@ -1727,15 +1772,15 @@ export default function Register() {
         <Brand onClick={() => navigate('/')} subtitle="UNISEX FITNESS STUDIO" size="md" />
         <div>
           <p className="eyebrow">JOIN VINO FITNESS STUDIO</p>
-          <h1>BEGIN YOUR<br/><em>FITNESS JOURNEY.</em></h1>
+          <h1>BEGIN YOUR<br /><em>FITNESS JOURNEY.</em></h1>
           <p>Register in minutes and start your transformation at Vino Fitness Studio.</p>
         </div>
       </section>
       <section className="auth-form registration-form-container">
         <button className="back" onClick={() => navigate('/')}>
-          <ArrowLeft/> Back to home
+          <ArrowLeft /> Back to home
         </button>
-        
+
         <div className="stepper">
           {STEPS.map((step, index) => (
             <div
@@ -1758,11 +1803,11 @@ export default function Register() {
               </div>
               <h2>{registrationStatus === 'completed' ? 'Membership Activated!' : 'Registration Saved — Ready for Payment'}</h2>
               <p className="completed-desc">
-                {registrationStatus === 'completed' 
-                  ? 'Your payment has been verified. Welcome to Vino Fitness Studio! Sign in to access your member dashboard.' 
+                {registrationStatus === 'completed'
+                  ? 'Your payment has been verified. Welcome to Vino Fitness Studio! Sign in to access your member dashboard.'
                   : 'Your profile has been saved securely. Complete your Razorpay payment to activate your membership; biometrics are not required. Your requested slot is confirmed during activation.'}
               </p>
-              
+
               <div className="completed-actions">
                 {registrationStatus === 'completed' ? (
                   <button className="lime-btn" onClick={() => navigate('/login')}>
@@ -1786,13 +1831,76 @@ export default function Register() {
               )}
             </div>
           </section>
-        ) : resumeMode ? <form className="registration-form" onSubmit={resume}>
+        ) : resumeMode ? (
+          <form className="registration-form" onSubmit={resume} noValidate>
           <h2>Resume your registration</h2>
-          <label>Email<input type="email" required value={basicData.email} onChange={e => setBasicData({ ...basicData, email: e.target.value })}/></label>
-          <label>Password<input type="password" required value={basicData.password} onChange={e => setBasicData({ ...basicData, password: e.target.value })}/></label>
-          <button className="lime-btn" disabled={loading}>Resume</button>
-          <button type="button" className="outline-btn" onClick={() => setResumeMode(false)}>Back</button>
-        </form> : <>{currentStep === 0 && <button className="outline-btn" onClick={() => setResumeMode(true)}>Already started? Resume registration</button>}{renderStep()}</>}
+          <p style={{ color: '#86868b', fontSize: '13.5px', marginTop: '-6px', marginBottom: '20px' }}>
+            Enter the email address and password you used when starting your registration to continue where you left off.
+          </p>
+          <div className="form-grid">
+            <div className="form-field-group full-width">
+              <label className="form-field-label">
+                <span>Registration Email <span className="req-star">*</span></span>
+              </label>
+              <div className="form-field-input-wrap">
+                <input
+                  type="email"
+                  required
+                  value={resumeEmail || basicData.email}
+                  onChange={(e) => setResumeEmail(e.target.value)}
+                  placeholder="e.g. name@domain.com"
+                />
+              </div>
+            </div>
+            <div className="form-field-group full-width">
+              <label className="form-field-label">
+                <span>Password <span className="req-star">*</span></span>
+              </label>
+              <div className="form-field-input-wrap" style={{ position: 'relative' }}>
+                <input
+                  type={resumeShowPassword ? 'text' : 'password'}
+                  required
+                  value={resumePassword || basicData.password}
+                  onChange={(e) => setResumePassword(e.target.value)}
+                  placeholder="Enter your registration password"
+                  style={{ paddingRight: '40px' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setResumeShowPassword(!resumeShowPassword)}
+                  style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#86868b', cursor: 'pointer', padding: 0 }}
+                >
+                  {resumeShowPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="form-actions" style={{ marginTop: '20px' }}>
+            <button type="submit" className="lime-btn" disabled={loading}>
+              {loading ? <><Loader2 className="animate-spin" size={16} /> Verifying...</> : <>Resume Registration <ArrowRight size={16} /></>}
+            </button>
+            <button type="button" className="outline-btn" onClick={() => setResumeMode(false)}>
+              Back
+            </button>
+          </div>
+        </form>
+        ) : (
+        <>
+          {currentStep === 0 && (
+            <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="outline-btn"
+                onClick={() => setResumeMode(true)}
+                style={{ fontSize: '13px', padding: '8px 16px' }}
+              >
+                Already started? Resume registration
+              </button>
+            </div>
+          )}
+          {renderStep()}
+        </>
+        )}
 
       </section>
     </main>

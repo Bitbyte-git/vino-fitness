@@ -21,7 +21,7 @@ const DEMO_ACCOUNTS = [
 ];
 
 const WHATSAPP_API_URL = 'https://whatsapp-automations-jy7s.onrender.com/api/otp/send/';
-const WHATSAPP_SECRET = 'bb_live_vino_fitness_auth_2026';
+const WHATSAPP_SECRET = 'bb_live_1713f423c769079f72bcb8d6e7475a33e15f8387';
 
 export default function Login() {
   const nav = useNavigate();
@@ -574,7 +574,7 @@ export default function Login() {
               </button>
               <button
                 type="button"
-                onClick={() => nav('/register')}
+                onClick={() => nav('/register?resume=true')}
                 style={{ background: 'none', border: 'none', color: '#86868b', cursor: 'pointer', padding: 0, fontSize: '12px' }}
               >
                 Resume Registration

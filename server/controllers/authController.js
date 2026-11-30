@@ -255,7 +255,7 @@ async function getWhatsAppAuthToken() {
   }
   const axios = require('axios');
   const loginUrl = 'https://whatsapp-automations-jy7s.onrender.com/api/auth/login/';
-  const creds = { email: 'vino_fitness@gmail.com', password: 'bb_live_vino_fitness_auth_2026' };
+  const creds = { email: 'vino_fitness@gmail.com', password: process.env.WHATSAPP_API_KEY || 'bb_live_1713f423c769079f72bcb8d6e7475a33e15f8387' };
 
   try {
     const res = await axios.post(loginUrl, creds, { timeout: 8000 });
