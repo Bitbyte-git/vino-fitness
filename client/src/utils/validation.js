@@ -156,28 +156,61 @@ export function validateEmergencyName(name) {
 }
 
 export function validateDateOfBirth(dob) {
-  if (!dob) {
+  if (!dob || typeof dob !== 'string' || !dob.trim()) {
     return 'Date of birth is required.';
   }
-  const date = new Date(dob);
-  if (isNaN(date.getTime())) {
-    return 'Please select a valid date of birth.';
+  const clean = dob.trim();
+  const parts = clean.split('-');
+  if (parts.length !== 3) {
+    return 'Please enter a valid date of birth (YYYY-MM-DD).';
   }
+
+  const [yearStr, monthStr, dayStr] = parts;
+
+  // Strict 4-digit numeric year validation
+  if (!/^\d{4}$/.test(yearStr)) {
+    return 'Year must be exactly 4 numeric digits (e.g. 1995).';
+  }
+
+  const year = parseInt(yearStr, 10);
+  const month = parseInt(monthStr, 10);
+  const day = parseInt(dayStr, 10);
+
+  if (isNaN(year) || isNaN(month) || isNaN(day)) {
+    return 'Please enter a valid date of birth.';
+  }
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return 'Please enter a valid calendar date.';
+  }
+
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return 'Please enter a valid calendar date.';
+  }
+
   const today = new Date();
   if (date >= today) {
     return 'Date of birth must be in the past.';
   }
+
   let age = today.getFullYear() - date.getFullYear();
   const m = today.getMonth() - date.getMonth();
   if (m < 0 || (m === 0 && today.getDate() < date.getDate())) {
     age--;
   }
+
   if (age < 14) {
     return 'Member must be at least 14 years old to register.';
   }
   if (age > 100) {
-    return 'Please enter a valid date of birth.';
+    return 'Member age cannot exceed 100 years.';
   }
+
   return '';
 }
 

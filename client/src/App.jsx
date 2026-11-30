@@ -1,22 +1,23 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import ScrollToTop from './components/ScrollToTop';
 import { AppSkeleton } from './components/Skeleton';
+import { lazyRetry } from './utils/lazyRetry';
 
-const Landing = lazy(() => import('./pages/Landing'));
-const Programs = lazy(() => import('./pages/Programs'));
-const Schedule = lazy(() => import('./pages/Schedule'));
-const Trainers = lazy(() => import('./pages/Trainers'));
-const Memberships = lazy(() => import('./pages/Memberships'));
-const Facilities = lazy(() => import('./pages/Facilities'));
-const Contact = lazy(() => import('./pages/Contact'));
-const Login = lazy(() => import('./pages/Login'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const Register = lazy(() => import('./pages/Register'));
-const AttendanceVerification = lazy(() => import('./pages/AttendanceVerification'));
-const ApiDocs = lazy(() => import('./pages/ApiDocs'));
+const Landing = lazyRetry(() => import('./pages/Landing'), 'Landing');
+const Programs = lazyRetry(() => import('./pages/Programs'), 'Programs');
+const Schedule = lazyRetry(() => import('./pages/Schedule'), 'Schedule');
+const Trainers = lazyRetry(() => import('./pages/Trainers'), 'Trainers');
+const Memberships = lazyRetry(() => import('./pages/Memberships'), 'Memberships');
+const Facilities = lazyRetry(() => import('./pages/Facilities'), 'Facilities');
+const Contact = lazyRetry(() => import('./pages/Contact'), 'Contact');
+const Login = lazyRetry(() => import('./pages/Login'), 'Login');
+const Dashboard = lazyRetry(() => import('./pages/Dashboard'), 'Dashboard');
+const Register = lazyRetry(() => import('./pages/Register'), 'Register');
+const AttendanceVerification = lazyRetry(() => import('./pages/AttendanceVerification'), 'AttendanceVerification');
+const ApiDocs = lazyRetry(() => import('./pages/ApiDocs'), 'ApiDocs');
 
 export default function App(){
   return <ErrorBoundary>

@@ -132,6 +132,10 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+  const todayObj = new Date();
+  const maxDobDate = new Date(todayObj.getFullYear() - 14, todayObj.getMonth(), todayObj.getDate()).toISOString().split('T')[0];
+  const minDobDate = new Date(todayObj.getFullYear() - 100, 0, 1).toISOString().split('T')[0];
+
   const passwordCriteria = checkPasswordCriteria(basicData.password);
 
   // Field change handlers with live sanitization and validation on keystroke
@@ -172,9 +176,39 @@ export default function Register() {
     });
   };
 
-  const handleDobChange = (val) => {
+  const handleDobChange = (val, target) => {
     setBasicData((prev) => ({ ...prev, dateOfBirth: val }));
     setFieldTouched((prev) => ({ ...prev, dateOfBirth: true }));
+    if (target?.validity?.badInput) {
+      setFieldErrors((prev) => ({ ...prev, dateOfBirth: 'Year must be a valid 4-digit number (e.g. 1995).' }));
+      return;
+    }
+    if (target?.validity?.rangeOverflow) {
+      setFieldErrors((prev) => ({ ...prev, dateOfBirth: 'Member must be at least 14 years old to register.' }));
+      return;
+    }
+    if (target?.validity?.rangeUnderflow) {
+      setFieldErrors((prev) => ({ ...prev, dateOfBirth: 'Member age cannot exceed 100 years.' }));
+      return;
+    }
+    const err = validateDateOfBirth(val);
+    setFieldErrors((prev) => ({ ...prev, dateOfBirth: err }));
+  };
+
+  const handleDobBlur = (val, target) => {
+    setFieldTouched((prev) => ({ ...prev, dateOfBirth: true }));
+    if (target?.validity?.badInput) {
+      setFieldErrors((prev) => ({ ...prev, dateOfBirth: 'Year must be a valid 4-digit number (e.g. 1995).' }));
+      return;
+    }
+    if (target?.validity?.rangeOverflow) {
+      setFieldErrors((prev) => ({ ...prev, dateOfBirth: 'Member must be at least 14 years old to register.' }));
+      return;
+    }
+    if (target?.validity?.rangeUnderflow) {
+      setFieldErrors((prev) => ({ ...prev, dateOfBirth: 'Member age cannot exceed 100 years.' }));
+      return;
+    }
     const err = validateDateOfBirth(val);
     setFieldErrors((prev) => ({ ...prev, dateOfBirth: err }));
   };
@@ -227,6 +261,20 @@ export default function Register() {
     setFieldTouched((prev) => ({ ...prev, confirmPassword: true }));
     const err = validateConfirmPassword(basicData.password, val);
     setFieldErrors((prev) => ({ ...prev, confirmPassword: err }));
+  };
+
+  const handleBlur = (field, validatorFn, ...extraArgs) => {
+    setFieldTouched((prev) => ({ ...prev, [field]: true }));
+    const val = basicData[field];
+    const err = validatorFn(val, ...extraArgs);
+    setFieldErrors((prev) => ({ ...prev, [field]: err }));
+  };
+
+  const handleHealthBlur = (field, validatorFn) => {
+    setFieldTouched((prev) => ({ ...prev, [field]: true }));
+    const val = healthData[field];
+    const err = validatorFn(val);
+    setFieldErrors((prev) => ({ ...prev, [field]: err }));
   };
 
   // Health fields change handlers
@@ -704,7 +752,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>First Name <span className="req-star">*</span></span>
-            {fieldTouched.firstName && !fieldErrors.firstName && (
+            {fieldTouched.firstName && basicData.firstName && !fieldErrors.firstName && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Valid
               </span>
@@ -715,9 +763,9 @@ export default function Register() {
               type="text"
               value={basicData.firstName}
               onChange={e => handleFirstNameChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, firstName: true }))}
+              onBlur={() => handleBlur('firstName', validateFirstName)}
               placeholder="e.g. John"
-              className={fieldTouched.firstName && fieldErrors.firstName ? 'input-has-error' : fieldTouched.firstName && !fieldErrors.firstName ? 'input-is-valid' : ''}
+              className={fieldTouched.firstName && fieldErrors.firstName ? 'input-has-error' : (fieldTouched.firstName && basicData.firstName && !fieldErrors.firstName ? 'input-is-valid' : '')}
               required
             />
           </div>
@@ -732,7 +780,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Last Name <span className="req-star">*</span></span>
-            {fieldTouched.lastName && !fieldErrors.lastName && (
+            {fieldTouched.lastName && basicData.lastName && !fieldErrors.lastName && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Valid
               </span>
@@ -743,9 +791,9 @@ export default function Register() {
               type="text"
               value={basicData.lastName}
               onChange={e => handleLastNameChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, lastName: true }))}
+              onBlur={() => handleBlur('lastName', validateLastName)}
               placeholder="e.g. Doe"
-              className={fieldTouched.lastName && fieldErrors.lastName ? 'input-has-error' : fieldTouched.lastName && !fieldErrors.lastName ? 'input-is-valid' : ''}
+              className={fieldTouched.lastName && fieldErrors.lastName ? 'input-has-error' : (fieldTouched.lastName && basicData.lastName && !fieldErrors.lastName ? 'input-is-valid' : '')}
               required
             />
           </div>
@@ -760,7 +808,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Email Address <span className="req-star">*</span></span>
-            {fieldTouched.email && !fieldErrors.email && (
+            {fieldTouched.email && basicData.email && !fieldErrors.email && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Valid
               </span>
@@ -771,9 +819,9 @@ export default function Register() {
               type="email"
               value={basicData.email}
               onChange={e => handleEmailChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, email: true }))}
+              onBlur={() => handleBlur('email', validateEmail)}
               placeholder="e.g. name@domain.com"
-              className={fieldTouched.email && fieldErrors.email ? 'input-has-error' : fieldTouched.email && !fieldErrors.email ? 'input-is-valid' : ''}
+              className={fieldTouched.email && fieldErrors.email ? 'input-has-error' : (fieldTouched.email && basicData.email && !fieldErrors.email ? 'input-is-valid' : '')}
               required
             />
           </div>
@@ -788,7 +836,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Mobile Number <span className="req-star">*</span></span>
-            {fieldTouched.mobile && !fieldErrors.mobile && (
+            {fieldTouched.mobile && basicData.mobile && !fieldErrors.mobile && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Valid
               </span>
@@ -800,9 +848,9 @@ export default function Register() {
               maxLength={10}
               value={basicData.mobile}
               onChange={e => handleMobileChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, mobile: true }))}
+              onBlur={() => handleBlur('mobile', validatePhone, 'Mobile number')}
               placeholder="10-digit mobile (e.g. 9876543210)"
-              className={fieldTouched.mobile && fieldErrors.mobile ? 'input-has-error' : fieldTouched.mobile && !fieldErrors.mobile ? 'input-is-valid' : ''}
+              className={fieldTouched.mobile && fieldErrors.mobile ? 'input-has-error' : (fieldTouched.mobile && basicData.mobile && !fieldErrors.mobile ? 'input-is-valid' : '')}
               required
             />
           </div>
@@ -817,7 +865,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Date of Birth <span className="req-star">*</span></span>
-            {fieldTouched.dateOfBirth && !fieldErrors.dateOfBirth && (
+            {fieldTouched.dateOfBirth && basicData.dateOfBirth && !fieldErrors.dateOfBirth && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Valid
               </span>
@@ -826,10 +874,12 @@ export default function Register() {
           <div className="form-field-input-wrap">
             <input
               type="date"
+              min={minDobDate}
+              max={maxDobDate}
               value={basicData.dateOfBirth}
-              onChange={e => handleDobChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, dateOfBirth: true }))}
-              className={fieldTouched.dateOfBirth && fieldErrors.dateOfBirth ? 'input-has-error' : fieldTouched.dateOfBirth && !fieldErrors.dateOfBirth ? 'input-is-valid' : ''}
+              onChange={e => handleDobChange(e.target.value, e.target)}
+              onBlur={e => handleDobBlur(e.target.value, e.target)}
+              className={fieldTouched.dateOfBirth && fieldErrors.dateOfBirth ? 'input-has-error' : (fieldTouched.dateOfBirth && basicData.dateOfBirth && !fieldErrors.dateOfBirth ? 'input-is-valid' : '')}
               required
             />
           </div>
@@ -844,7 +894,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Gender <span className="req-star">*</span></span>
-            {fieldTouched.gender && !fieldErrors.gender && (
+            {fieldTouched.gender && basicData.gender && !fieldErrors.gender && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Valid
               </span>
@@ -854,8 +904,8 @@ export default function Register() {
             <select
               value={basicData.gender}
               onChange={e => handleGenderChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, gender: true }))}
-              className={fieldTouched.gender && fieldErrors.gender ? 'input-has-error' : fieldTouched.gender && !fieldErrors.gender ? 'input-is-valid' : ''}
+              onBlur={() => handleBlur('gender', validateGender)}
+              className={fieldTouched.gender && fieldErrors.gender ? 'input-has-error' : (fieldTouched.gender && basicData.gender && !fieldErrors.gender ? 'input-is-valid' : '')}
               required
             >
               <option value="">Select Gender</option>
@@ -882,7 +932,7 @@ export default function Register() {
               type="text"
               value={basicData.address}
               onChange={e => handleAddressChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, address: true }))}
+              onBlur={() => handleBlur('address', validateAddress)}
               placeholder="e.g. 12/4 Cross Street, Anna Nagar"
               className={fieldTouched.address && fieldErrors.address ? 'input-has-error' : ''}
             />
@@ -898,7 +948,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Emergency Contact Name <span className="req-star">*</span></span>
-            {fieldTouched.emergencyContactName && !fieldErrors.emergencyContactName && (
+            {fieldTouched.emergencyContactName && basicData.emergencyContactName && !fieldErrors.emergencyContactName && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Valid
               </span>
@@ -909,9 +959,9 @@ export default function Register() {
               type="text"
               value={basicData.emergencyContactName}
               onChange={e => handleEmergencyNameChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, emergencyContactName: true }))}
+              onBlur={() => handleBlur('emergencyContactName', validateEmergencyName)}
               placeholder="e.g. Jane Doe"
-              className={fieldTouched.emergencyContactName && fieldErrors.emergencyContactName ? 'input-has-error' : fieldTouched.emergencyContactName && !fieldErrors.emergencyContactName ? 'input-is-valid' : ''}
+              className={fieldTouched.emergencyContactName && fieldErrors.emergencyContactName ? 'input-has-error' : (fieldTouched.emergencyContactName && basicData.emergencyContactName && !fieldErrors.emergencyContactName ? 'input-is-valid' : '')}
               required
             />
           </div>
@@ -926,7 +976,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Emergency Contact Phone <span className="req-star">*</span></span>
-            {fieldTouched.emergencyContactPhone && !fieldErrors.emergencyContactPhone && (
+            {fieldTouched.emergencyContactPhone && basicData.emergencyContactPhone && !fieldErrors.emergencyContactPhone && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Valid
               </span>
@@ -938,9 +988,9 @@ export default function Register() {
               maxLength={10}
               value={basicData.emergencyContactPhone}
               onChange={e => handleEmergencyPhoneChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, emergencyContactPhone: true }))}
+              onBlur={() => handleBlur('emergencyContactPhone', (val) => validateEmergencyPhone(val, basicData.mobile))}
               placeholder="10-digit alternate contact"
-              className={fieldTouched.emergencyContactPhone && fieldErrors.emergencyContactPhone ? 'input-has-error' : fieldTouched.emergencyContactPhone && !fieldErrors.emergencyContactPhone ? 'input-is-valid' : ''}
+              className={fieldTouched.emergencyContactPhone && fieldErrors.emergencyContactPhone ? 'input-has-error' : (fieldTouched.emergencyContactPhone && basicData.emergencyContactPhone && !fieldErrors.emergencyContactPhone ? 'input-is-valid' : '')}
               required
             />
           </div>
@@ -955,7 +1005,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Create Password <span className="req-star">*</span></span>
-            {fieldTouched.password && !fieldErrors.password && (
+            {fieldTouched.password && basicData.password && !fieldErrors.password && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Strong
               </span>
@@ -966,9 +1016,9 @@ export default function Register() {
               type={showPassword ? 'text' : 'password'}
               value={basicData.password}
               onChange={e => handlePasswordChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, password: true }))}
+              onBlur={() => handleBlur('password', validateRegistrationPassword)}
               placeholder="At least 8 chars with upper, lower, number, symbol"
-              className={fieldTouched.password && fieldErrors.password ? 'input-has-error' : fieldTouched.password && !fieldErrors.password ? 'input-is-valid' : ''}
+              className={fieldTouched.password && fieldErrors.password ? 'input-has-error' : (fieldTouched.password && basicData.password && !fieldErrors.password ? 'input-is-valid' : '')}
               style={{ paddingRight: '40px' }}
               required
             />
@@ -1011,7 +1061,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Confirm Password <span className="req-star">*</span></span>
-            {fieldTouched.confirmPassword && !fieldErrors.confirmPassword && (
+            {fieldTouched.confirmPassword && basicData.confirmPassword && !fieldErrors.confirmPassword && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Match
               </span>
@@ -1022,9 +1072,9 @@ export default function Register() {
               type={showConfirmPassword ? 'text' : 'password'}
               value={basicData.confirmPassword}
               onChange={e => handleConfirmPasswordChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, confirmPassword: true }))}
+              onBlur={() => handleBlur('confirmPassword', (val) => validateConfirmPassword(basicData.password, val))}
               placeholder="Re-type your password"
-              className={fieldTouched.confirmPassword && fieldErrors.confirmPassword ? 'input-has-error' : fieldTouched.confirmPassword && !fieldErrors.confirmPassword ? 'input-is-valid' : ''}
+              className={fieldTouched.confirmPassword && fieldErrors.confirmPassword ? 'input-has-error' : (fieldTouched.confirmPassword && basicData.confirmPassword && !fieldErrors.confirmPassword ? 'input-is-valid' : '')}
               style={{ paddingRight: '40px' }}
               required
             />
@@ -1080,7 +1130,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Height (cm) <span className="req-star">*</span></span>
-            {fieldTouched.height && !fieldErrors.height && (
+            {fieldTouched.height && healthData.height && !fieldErrors.height && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Valid
               </span>
@@ -1093,9 +1143,9 @@ export default function Register() {
               max={250}
               value={healthData.height}
               onChange={e => handleHeightChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, height: true }))}
+              onBlur={() => handleHealthBlur('height', validateHeight)}
               placeholder="e.g. 175"
-              className={fieldTouched.height && fieldErrors.height ? 'input-has-error' : fieldTouched.height && !fieldErrors.height ? 'input-is-valid' : ''}
+              className={fieldTouched.height && fieldErrors.height ? 'input-has-error' : (fieldTouched.height && healthData.height && !fieldErrors.height ? 'input-is-valid' : '')}
               required
             />
           </div>
@@ -1110,7 +1160,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Weight (kg) <span className="req-star">*</span></span>
-            {fieldTouched.weight && !fieldErrors.weight && (
+            {fieldTouched.weight && healthData.weight && !fieldErrors.weight && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Valid
               </span>
@@ -1123,9 +1173,9 @@ export default function Register() {
               max={300}
               value={healthData.weight}
               onChange={e => handleWeightChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, weight: true }))}
+              onBlur={() => handleHealthBlur('weight', validateWeight)}
               placeholder="e.g. 70"
-              className={fieldTouched.weight && fieldErrors.weight ? 'input-has-error' : fieldTouched.weight && !fieldErrors.weight ? 'input-is-valid' : ''}
+              className={fieldTouched.weight && fieldErrors.weight ? 'input-has-error' : (fieldTouched.weight && healthData.weight && !fieldErrors.weight ? 'input-is-valid' : '')}
               required
             />
           </div>
@@ -1140,7 +1190,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Fitness Goal <span className="req-star">*</span></span>
-            {fieldTouched.fitnessGoal && !fieldErrors.fitnessGoal && (
+            {fieldTouched.fitnessGoal && healthData.fitnessGoal && !fieldErrors.fitnessGoal && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Selected
               </span>
@@ -1150,8 +1200,8 @@ export default function Register() {
             <select
               value={healthData.fitnessGoal}
               onChange={e => handleFitnessGoalChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, fitnessGoal: true }))}
-              className={fieldTouched.fitnessGoal && fieldErrors.fitnessGoal ? 'input-has-error' : fieldTouched.fitnessGoal && !fieldErrors.fitnessGoal ? 'input-is-valid' : ''}
+              onBlur={() => handleHealthBlur('fitnessGoal', validateFitnessGoal)}
+              className={fieldTouched.fitnessGoal && fieldErrors.fitnessGoal ? 'input-has-error' : (fieldTouched.fitnessGoal && healthData.fitnessGoal && !fieldErrors.fitnessGoal ? 'input-is-valid' : '')}
               required
             >
               <option value="">Select Goal</option>
@@ -1173,7 +1223,7 @@ export default function Register() {
         <div className="form-field-group">
           <label className="form-field-label">
             <span>Exercise Experience <span className="req-star">*</span></span>
-            {fieldTouched.exerciseExperience && !fieldErrors.exerciseExperience && (
+            {fieldTouched.exerciseExperience && healthData.exerciseExperience && !fieldErrors.exerciseExperience && (
               <span className="field-success-msg" style={{ margin: 0 }}>
                 <Check size={12} /> Selected
               </span>
@@ -1183,8 +1233,8 @@ export default function Register() {
             <select
               value={healthData.exerciseExperience}
               onChange={e => handleExerciseExperienceChange(e.target.value)}
-              onBlur={() => setFieldTouched(p => ({ ...p, exerciseExperience: true }))}
-              className={fieldTouched.exerciseExperience && fieldErrors.exerciseExperience ? 'input-has-error' : fieldTouched.exerciseExperience && !fieldErrors.exerciseExperience ? 'input-is-valid' : ''}
+              onBlur={() => handleHealthBlur('exerciseExperience', validateExerciseExperience)}
+              className={fieldTouched.exerciseExperience && fieldErrors.exerciseExperience ? 'input-has-error' : (fieldTouched.exerciseExperience && healthData.exerciseExperience && !fieldErrors.exerciseExperience ? 'input-is-valid' : '')}
               required
             >
               <option value="">Select Experience</option>

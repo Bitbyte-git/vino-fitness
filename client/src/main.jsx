@@ -9,6 +9,16 @@ import './landing-enhanced.css';
 import './attendance-kiosk.css';
 import './dashboard-luxury.css';
 
+// Automatically recover from stale chunks when a new deployment occurs
+window.addEventListener('vite:preloadError', (event) => {
+  const lastReload = sessionStorage.getItem('vite_preload_reload');
+  const now = Date.now();
+  if (!lastReload || now - parseInt(lastReload, 10) > 10000) {
+    sessionStorage.setItem('vite_preload_reload', String(now));
+    window.location.reload();
+  }
+});
+
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
     <AuthProvider>

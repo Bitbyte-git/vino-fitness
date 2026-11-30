@@ -319,14 +319,14 @@ export default function Login() {
                 <div className="form-field-group">
                   <label className="form-field-label">
                     <span>Mobile Number <span className="req-star">*</span></span>
-                    {fieldTouched.forgotMobile && !fieldErrors.forgotMobile && (
+                    {fieldTouched.forgotMobile && forgotMobile && !fieldErrors.forgotMobile && (
                       <span style={{ color: 'var(--lime)', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '3px' }}>
                         <Check size={12} /> Valid
                       </span>
                     )}
                   </label>
                   <div
-                    className={`form-field-input-wrap ${fieldTouched.forgotMobile && fieldErrors.forgotMobile ? 'input-has-error' : fieldTouched.forgotMobile && !fieldErrors.forgotMobile ? 'input-is-valid' : ''}`}
+                    className={`form-field-input-wrap ${fieldTouched.forgotMobile && fieldErrors.forgotMobile ? 'input-has-error' : (fieldTouched.forgotMobile && forgotMobile && !fieldErrors.forgotMobile ? 'input-is-valid' : '')}`}
                     style={{ display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '0 14px' }}
                   >
                     <span style={{ fontSize: '13px', color: '#86868b', marginRight: '8px', fontWeight: 600 }}>+91</span>
@@ -335,7 +335,11 @@ export default function Login() {
                       maxLength={10}
                       value={forgotMobile}
                       onChange={(e) => handleForgotMobileChange(e.target.value)}
-                      onBlur={() => setFieldTouched((prev) => ({ ...prev, forgotMobile: true }))}
+                      onBlur={() => {
+                        setFieldTouched((prev) => ({ ...prev, forgotMobile: true }));
+                        const err = validatePhone(forgotMobile, 'Mobile number');
+                        setFieldErrors((prev) => ({ ...prev, forgotMobile: err }));
+                      }}
                       required
                       autoFocus
                       placeholder="e.g. 9876543210"
@@ -475,7 +479,7 @@ export default function Login() {
               <div className="form-field-group">
                 <label className="form-field-label">
                   <span>Email Address <span className="req-star">*</span></span>
-                  {fieldTouched.email && !fieldErrors.email && (
+                  {fieldTouched.email && email && !fieldErrors.email && (
                     <span style={{ color: 'var(--lime)', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '3px' }}>
                       <Check size={12} /> Valid
                     </span>
@@ -485,10 +489,14 @@ export default function Login() {
                   type="email"
                   value={email}
                   onChange={(e) => handleEmailChange(e.target.value)}
-                  onBlur={() => setFieldTouched((prev) => ({ ...prev, email: true }))}
+                  onBlur={() => {
+                    setFieldTouched((prev) => ({ ...prev, email: true }));
+                    const err = validateEmail(email);
+                    setFieldErrors((prev) => ({ ...prev, email: err }));
+                  }}
                   required
                   placeholder="e.g. member@pulsefit.com"
-                  className={fieldTouched.email && fieldErrors.email ? 'input-has-error' : fieldTouched.email && !fieldErrors.email ? 'input-is-valid' : ''}
+                  className={fieldTouched.email && fieldErrors.email ? 'input-has-error' : (fieldTouched.email && email && !fieldErrors.email ? 'input-is-valid' : '')}
                   style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '12px 14px', color: '#ffffff', fontSize: '13px', outline: 'none' }}
                 />
                 {fieldTouched.email && fieldErrors.email && (
@@ -502,7 +510,7 @@ export default function Login() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <label className="form-field-label" style={{ marginBottom: 0 }}>
                     <span>Password <span className="req-star">*</span></span>
-                    {fieldTouched.password && !fieldErrors.password && (
+                    {fieldTouched.password && password && !fieldErrors.password && (
                       <span style={{ color: 'var(--lime)', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '3px', marginLeft: '6px' }}>
                         <Check size={12} /> Valid
                       </span>
@@ -521,10 +529,14 @@ export default function Login() {
                     type={show ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => handlePasswordChange(e.target.value)}
-                    onBlur={() => setFieldTouched((prev) => ({ ...prev, password: true }))}
+                    onBlur={() => {
+                      setFieldTouched((prev) => ({ ...prev, password: true }));
+                      const err = validateLoginPassword(password);
+                      setFieldErrors((prev) => ({ ...prev, password: err }));
+                    }}
                     required
                     placeholder="Enter your password"
-                    className={fieldTouched.password && fieldErrors.password ? 'input-has-error' : fieldTouched.password && !fieldErrors.password ? 'input-is-valid' : ''}
+                    className={fieldTouched.password && fieldErrors.password ? 'input-has-error' : (fieldTouched.password && password && !fieldErrors.password ? 'input-is-valid' : '')}
                     style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '12px 40px 12px 14px', color: '#ffffff', fontSize: '13px', outline: 'none' }}
                   />
                   <button

@@ -3,19 +3,45 @@ import React from 'react';
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, isChunkError: false };
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+    const isChunkError =
+      error?.message?.includes('Failed to fetch dynamically imported module') ||
+      error?.message?.includes('error loading dynamically imported module') ||
+      error?.message?.includes('Loading chunk') ||
+      error?.message?.includes('Unexpected token') ||
+      error?.name === 'ChunkLoadError';
+
+    return { hasError: true, error, isChunkError };
   }
 
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
+
+    const isChunkError =
+      error?.message?.includes('Failed to fetch dynamically imported module') ||
+      error?.message?.includes('error loading dynamically imported module') ||
+      error?.message?.includes('Loading chunk') ||
+      error?.message?.includes('Unexpected token') ||
+      error?.name === 'ChunkLoadError';
+
+    if (isChunkError) {
+      const lastReload = sessionStorage.getItem('eb_chunk_reload');
+      const now = Date.now();
+      // If we haven't reloaded within the last 15 seconds, reload automatically to get the fresh deployment
+      if (!lastReload || now - parseInt(lastReload, 10) > 15000) {
+        sessionStorage.setItem('eb_chunk_reload', String(now));
+        window.location.reload();
+      }
+    }
   }
 
   render() {
     if (this.state.hasError) {
+      const { isChunkError } = this.state;
+
       return (
         <div style={{
           minHeight: '100vh',
@@ -30,10 +56,12 @@ export class ErrorBoundary extends React.Component {
           textAlign: 'center'
         }}>
           <h2 style={{ fontSize: '24px', marginBottom: '12px', color: 'var(--color-primary, #C6FF00)' }}>
-            Something went wrong
+            {isChunkError ? 'New Update Available' : 'Something went wrong'}
           </h2>
-          <p style={{ maxWidth: '480px', color: 'var(--color-text-secondary, #A5ADA0)', marginBottom: '20px' }}>
-            {this.state.error?.message || 'An unexpected error occurred in this view.'}
+          <p style={{ maxWidth: '480px', color: 'var(--color-text-secondary, #A5ADA0)', marginBottom: '20px', lineHeight: 1.5 }}>
+            {isChunkError
+              ? 'A fresh update of Vino Fitness Studio is available. Reloading will sync the latest version.'
+              : (this.state.error?.message || 'An unexpected error occurred in this view.')}
           </p>
           <div style={{ display: 'flex', gap: '12px' }}>
             <button
@@ -48,7 +76,7 @@ export class ErrorBoundary extends React.Component {
                 cursor: 'pointer'
               }}
             >
-              Reload Page
+              {isChunkError ? 'Update & Refresh' : 'Reload Page'}
             </button>
             <button
               onClick={() => { window.location.href = '/'; }}
