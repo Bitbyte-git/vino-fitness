@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Loader2, User, Heart, CreditCard, Calendar, UserCheck, ShieldCheck, Edit3, Clock, Sparkles, Activity, CheckCircle2, Camera, Upload, Trash2, ChevronLeft, ChevronRight, Cloud, CloudUpload, AlertCircle, Eye, EyeOff, Mail, Phone, MapPin, Lock, Dumbbell, Users } from 'lucide-react';
 import { registrationService } from '../services';
 import { openRazorpayCheckout } from '../services/razorpay';
@@ -35,12 +35,31 @@ const STEPS = [
   { id: 'review', title: 'Review', icon: Check },
 ];
 
+const REGISTRATION_STORAGE_KEY = 'vino_registration_draft_v1';
+
+const loadLocalDraft = () => {
+  try {
+    const raw = localStorage.getItem(REGISTRATION_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const clearRegistrationStorage = () => {
+  localStorage.removeItem(REGISTRATION_STORAGE_KEY);
+  localStorage.removeItem('registrationToken');
+  localStorage.removeItem('registrationTokenTime');
+};
+
 export default function Register() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const savedDraft = useRef(loadLocalDraft()).current;
   const avatarScrollRef = useRef(null);
   const photoInputRef = useRef(null);
-  const [currentStep, setCurrentStep] = useState(0);
+  const [currentStep, setCurrentStep] = useState(() =>
+    typeof savedDraft?.currentStep === 'number' ? Math.min(5, Math.max(0, savedDraft.currentStep)) : 0
+  );
   const [loading, setLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState({ title: 'Processing...', subtitle: 'Please wait a moment' });
   const [toast, setToast] = useState(null);
@@ -51,9 +70,6 @@ export default function Register() {
   };
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarUploadNotice, setAvatarUploadNotice] = useState('');
-  const [resumeEmail, setResumeEmail] = useState('');
-  const [resumePassword, setResumePassword] = useState('');
-  const [resumeShowPassword, setResumeShowPassword] = useState(false);
   const [planProgramFilter, setPlanProgramFilter] = useState('all');
   const [planDurationFilter, setPlanDurationFilter] = useState('all');
 
@@ -105,46 +121,47 @@ export default function Register() {
     }
   };
 
-  // Form data
-  const [basicData, setBasicData] = useState({
-    email: '',
-    password: '',
-    confirmPassword: '',
-    firstName: '',
-    lastName: '',
-    dateOfBirth: '',
-    gender: '',
-    mobile: '',
-    address: '',
-    emergencyContactName: '',
-    emergencyContactPhone: '',
-    profilePicture: '',
-  });
+    // Form data (restored from localStorage if available)
+    const [basicData, setBasicData] = useState(() => ({
+      email: savedDraft?.basicData?.email || '',
+      password: '',
+      confirmPassword: '',
+    firstName: savedDraft?.basicData?.firstName || '',
+    lastName: savedDraft?.basicData?.lastName || '',
+    dateOfBirth: savedDraft?.basicData?.dateOfBirth || '',
+    gender: savedDraft?.basicData?.gender || '',
+    mobile: savedDraft?.basicData?.mobile || '',
+    address: savedDraft?.basicData?.address || '',
+    emergencyContactName: savedDraft?.basicData?.emergencyContactName || '',
+    emergencyContactPhone: savedDraft?.basicData?.emergencyContactPhone || '',
+    profilePicture: savedDraft?.basicData?.profilePicture || '',
+  }));
 
-  const [healthData, setHealthData] = useState({
-    height: '',
-    weight: '',
-    fitnessGoal: '',
-    exerciseExperience: '',
-    previousDiseases: '',
-    recentOperations: '',
-    healthNotes: '',
-    physicalLimitations: '',
-  });
+  const [healthData, setHealthData] = useState(() => ({
+    height: savedDraft?.healthData?.height || '',
+    weight: savedDraft?.healthData?.weight || '',
+    fitnessGoal: savedDraft?.healthData?.fitnessGoal || '',
+    exerciseExperience: savedDraft?.healthData?.exerciseExperience || '',
+    previousDiseases: savedDraft?.healthData?.previousDiseases || '',
+    recentOperations: savedDraft?.healthData?.recentOperations || '',
+    healthNotes: savedDraft?.healthData?.healthNotes || '',
+    physicalLimitations: savedDraft?.healthData?.physicalLimitations || '',
+  }));
 
   const [plans, setPlans] = useState([]);
-  const [selectedPlans, setSelectedPlans] = useState([]);
+  const [selectedPlans, setSelectedPlans] = useState(() =>
+    Array.isArray(savedDraft?.selectedPlans) ? savedDraft.selectedPlans : []
+  );
   const selectedPlan = selectedPlans[0] || null;
   const totalSelectedPrice = selectedPlans.reduce((sum, p) => sum + Number(p.price || 0), 0);
   const selectedPlansLabel = selectedPlans.map((p) => p.name).join(' + ');
   const [slots, setSlots] = useState([]);
-  const [selectedSlot, setSelectedSlot] = useState(null);
+  const [selectedSlot, setSelectedSlot] = useState(() => savedDraft?.selectedSlot || null);
   const [trainers, setTrainers] = useState([]);
-  const [selectedTrainer, setSelectedTrainer] = useState(null);
+  const [selectedTrainer, setSelectedTrainer] = useState(() => savedDraft?.selectedTrainer || null);
   const [completed, setCompleted] = useState(false);
   const [registrationStatus, setRegistrationStatus] = useState('in_progress');
-  const [resumeMode, setResumeMode] = useState(false);
-  const [healthConsent, setHealthConsent] = useState(false);
+  const [healthConsent, setHealthConsent] = useState(() => Boolean(savedDraft?.healthConsent));
   const [fieldErrors, setFieldErrors] = useState({});
   const [fieldTouched, setFieldTouched] = useState({});
   const [showPassword, setShowPassword] = useState(false);
@@ -332,57 +349,87 @@ export default function Register() {
 
   useEffect(() => {
     loadPlans(true);
-    restoreDraft(true); // silent restore on initial mount
+    if (savedDraft?.selectedPlans?.[0]?._id) {
+      loadSlots(savedDraft.selectedPlans[0]._id);
+    }
+    if (savedDraft?.selectedSlot?._id) {
+      loadTrainers(savedDraft.selectedSlot._id);
+    }
+    restoreDraft(true); // silent restore on initial mount if pending payment exists
   }, []);
 
+  // Persist every entered field in localStorage until registration is completed
   useEffect(() => {
-    if (searchParams.get('resume') === 'true') {
-      setResumeMode(true);
-    }
-  }, [searchParams]);
-
-  const restoreDraft = async (silent = false) => {
-    const token = localStorage.getItem('registrationToken');
-    if (!token) return;
-
-    try {
-      const response = await registrationService.getSummary();
-      const draft = response.data?.data;
-      if (!draft) return;
-
-      const details = draft.basicDetails || {};
-      const nameParts = (details.fullName || '').trim().split(/\s+/);
-      const parsedFirstName = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : nameParts[0] || '';
-      const parsedLastName = nameParts.length > 1 ? nameParts.slice(-1)[0] : '';
-
-      setBasicData((current) => ({
-        ...current,
-        email: draft.email || current.email,
-        firstName: parsedFirstName || current.firstName,
-        lastName: parsedLastName || current.lastName,
-        dateOfBirth: details.dateOfBirth?.slice(0, 10) || current.dateOfBirth,
-        gender: details.gender || current.gender,
-        mobile: details.mobileNumber || current.mobile,
-        address: details.address || current.address,
-        emergencyContactName: details.emergencyContactName || current.emergencyContactName,
-        emergencyContactPhone: details.emergencyContactPhone || current.emergencyContactPhone,
-        profilePicture: details.profilePicture || current.profilePicture,
-      }));
-
-      if (draft.healthDetails) {
-        setHealthData((current) => ({ ...current, ...draft.healthDetails }));
+      if (registrationStatus === 'completed') {
+        clearRegistrationStorage();
+        return;
       }
-      const draftPlans = draft.selection?.plans?.length
-        ? draft.selection.plans
-        : (draft.selection?.plan ? [draft.selection.plan] : []);
-      const activeSelectedPlans = draftPlans.filter((p) => p && (!p.status || p.status === 'active'));
-      const activeSelectedPlan = activeSelectedPlans[0] || null;
-      setSelectedPlans(activeSelectedPlans);
-      setSelectedSlot(activeSelectedPlan ? (draft.selection?.slot || null) : null);
-      setSelectedTrainer(activeSelectedPlan ? (draft.selection?.trainer || null) : null);
-      setRegistrationStatus(draft.status);
+  try {
+    const { password, confirmPassword, ...safeBasicData } = basicData;
+    localStorage.setItem(
+      REGISTRATION_STORAGE_KEY,
+      JSON.stringify({
+        basicData: safeBasicData,
+        healthData,
+        healthConsent,
+        selectedPlans,
+        selectedSlot,
+        selectedTrainer,
+        currentStep,
+        updatedAt: Date.now(),
+      })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}, [basicData, healthData, healthConsent, selectedPlans, selectedSlot, selectedTrainer, currentStep, registrationStatus]);
 
-      if (['pending_payment', 'completed'].includes(draft.status)) {
+const restoreDraft = async (silent = false) => {
+  const token = localStorage.getItem('registrationToken');
+  if (!token) return;
+
+  try {
+    const response = await registrationService.getSummary();
+    const draft = response.data?.data;
+    if (!draft) return;
+
+    const details = draft.basicDetails || {};
+    const nameParts = (details.fullName || '').trim().split(/\s+/);
+    const parsedFirstName = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : nameParts[0] || '';
+    const parsedLastName = nameParts.length > 1 ? nameParts.slice(-1)[0] : '';
+
+    setBasicData((current) => ({
+      ...current,
+      email: draft.email || current.email,
+      firstName: parsedFirstName || current.firstName,
+      lastName: parsedLastName || current.lastName,
+      dateOfBirth: details.dateOfBirth?.slice(0, 10) || current.dateOfBirth,
+      gender: details.gender || current.gender,
+      mobile: details.mobileNumber || current.mobile,
+      address: details.address || current.address,
+      emergencyContactName: details.emergencyContactName || current.emergencyContactName,
+      emergencyContactPhone: details.emergencyContactPhone || current.emergencyContactPhone,
+      profilePicture: details.profilePicture || current.profilePicture,
+    }));
+
+    if (draft.healthDetails) {
+      setHealthData((current) => ({ ...current, ...draft.healthDetails }));
+    }
+    const draftPlans = draft.selection?.plans?.length
+      ? draft.selection.plans
+      : (draft.selection?.plan ? [draft.selection.plan] : []);
+    const activeSelectedPlans = draftPlans.filter((p) => p && (!p.status || p.status === 'active'));
+    const activeSelectedPlan = activeSelectedPlans[0] || null;
+    setSelectedPlans(activeSelectedPlans);
+    setSelectedSlot(activeSelectedPlan ? (draft.selection?.slot || null) : null);
+    setSelectedTrainer(activeSelectedPlan ? (draft.selection?.trainer || null) : null);
+    setRegistrationStatus(draft.status);
+
+      if (draft.status === 'completed') {
+        clearRegistrationStorage();
+        setCurrentStep(5);
+        setCompleted(true);
+      } else if (draft.status === 'pending_payment') {
         setCurrentStep(5);
         setCompleted(true);
       } else if (activeSelectedPlan && draft.selection?.slot) {
@@ -456,8 +503,6 @@ export default function Register() {
     const addErr = validateAddress(basicData.address);
     const emgNameErr = validateEmergencyName(basicData.emergencyContactName);
     const emgPhErr = validateEmergencyPhone(basicData.emergencyContactPhone, basicData.mobile);
-    const pwErr = validateRegistrationPassword(basicData.password);
-    const cpwErr = validateConfirmPassword(basicData.password, basicData.confirmPassword);
 
     const stepErrors = {
       firstName: fnErr,
@@ -469,8 +514,6 @@ export default function Register() {
       address: addErr,
       emergencyContactName: emgNameErr,
       emergencyContactPhone: emgPhErr,
-      password: pwErr,
-      confirmPassword: cpwErr,
     };
 
     const touchedAll = Object.keys(stepErrors).reduce((acc, k) => ({ ...acc, [k]: true }), {});
@@ -483,27 +526,8 @@ export default function Register() {
       return;
     }
 
-    setLoadingMessage({ title: 'Saving Profile', subtitle: 'Creating your secure studio account...' });
-    setLoading(true);
-
-    try {
-      const hashedPassword = await hashPassword(basicData.password);
-      await registrationService.saveBasicDetails({
-        ...basicData,
-        password: hashedPassword,
-        confirmPassword: hashedPassword,
-      });
-      setLoading(false);
-      showSuccess('Profile Saved', 'Basic details saved. Next: Health & Fitness.');
-      setCurrentStep(1);
-    } catch (err) {
-      setLoading(false);
-      if (!err.response) {
-        setError('Unable to connect to the backend server. Please make sure the server is running on port 5000.');
-      } else {
-        setError(err.response?.data?.error || err.response?.data?.message || 'Failed to save basic details');
-      }
-    }
+    showSuccess('Profile Saved', 'Basic details saved. Next: Health & Fitness.');
+    setCurrentStep(1);
   };
 
   const handleHealthSubmit = async (e) => {
@@ -539,18 +563,17 @@ export default function Register() {
       return;
     }
 
-    setLoadingMessage({ title: 'Saving Health Profile', subtitle: 'Loading available membership plans...' });
+    setLoadingMessage({ title: 'Loading Plans', subtitle: 'Fetching active studio memberships...' });
     setLoading(true);
 
     try {
-      await registrationService.saveHealthDetails({ ...healthData, healthConsent });
       await loadPlans(false);
       setLoading(false);
-      showSuccess('Health Profile Saved', 'Choose your membership plan to continue.');
+      showSuccess('Health Profile Saved', 'Choose your membership package to continue.');
       setCurrentStep(2);
     } catch (err) {
       setLoading(false);
-      setError(err.response?.data?.error || err.response?.data?.message || 'Failed to save health details');
+      setError(err.response?.data?.error || err.response?.data?.message || 'Unable to load membership plans.');
     }
   };
 
@@ -609,23 +632,9 @@ export default function Register() {
 
   const saveSelection = async (trainer) => {
     setError('');
-    setLoadingMessage({ title: 'Saving Selections', subtitle: 'Preparing your registration summary...' });
-    setLoading(true);
-    try {
-      await registrationService.saveSelection({
-        planId: selectedPlans[0]?._id,
-        planIds: selectedPlans.map((p) => p._id),
-        slotId: selectedSlot._id,
-        trainerId: trainer?._id,
-      });
-      setSelectedTrainer(trainer);
-      showSuccess('Selections Saved', 'Review your details before completing registration.');
-      setCurrentStep(5);
-    } catch (err) {
-      setError(err.response?.data?.error || 'Unable to save your selections.');
-    } finally {
-      setLoading(false);
-    }
+    setSelectedTrainer(trainer);
+    showSuccess('Selections Saved', 'Set your account password and complete registration.');
+    setCurrentStep(5);
   };
 
   const handleTrainerSelect = (trainer) => {
@@ -638,18 +647,49 @@ export default function Register() {
 
   const handleCompleteRegistration = async () => {
     setError('');
-    setLoadingMessage({ title: 'Finalizing Registration', subtitle: 'Securing your membership slot...' });
+
+    const pwErr = validateRegistrationPassword(basicData.password);
+    const cpwErr = validateConfirmPassword(basicData.password, basicData.confirmPassword);
+    setFieldTouched((prev) => ({ ...prev, password: true, confirmPassword: true }));
+    setFieldErrors((prev) => ({ ...prev, password: pwErr, confirmPassword: cpwErr }));
+
+    if (pwErr || cpwErr) {
+      setError('Please create a strong password and confirm it before completing registration.');
+      return;
+    }
+
+    setLoadingMessage({ title: 'Creating Your Account', subtitle: 'Saving profile, health details & membership...' });
     setLoading(true);
 
     try {
+      const hashedPassword = await hashPassword(basicData.password);
+      await registrationService.saveBasicDetails({
+        ...basicData,
+        password: hashedPassword,
+        confirmPassword: hashedPassword,
+      });
+      await registrationService.saveHealthDetails({ ...healthData, healthConsent });
+      await registrationService.saveSelection({
+        planId: selectedPlans[0]?._id,
+        planIds: selectedPlans.map((p) => p._id),
+        slotId: selectedSlot._id,
+        trainerId: selectedTrainer?._id,
+      });
       const result = await registrationService.complete({});
       setRegistrationStatus(result.data.data.status);
       setLoading(false);
       setCompleted(true);
+      if (result.data.data.status === 'completed') {
+        clearRegistrationStorage();
+      }
       showSuccess('Registration Saved', 'Your profile is saved and ready for Razorpay payment.');
     } catch (err) {
       setLoading(false);
-      setError(err.response?.data?.error || err.response?.data?.message || 'Registration failed');
+      if (!err.response) {
+        setError('Unable to connect to the backend server. Please make sure the server is running on port 5000.');
+      } else {
+        setError(err.response?.data?.error || err.response?.data?.message || 'Registration failed');
+      }
     }
   };
 
@@ -682,6 +722,7 @@ export default function Register() {
       setLoadingMessage({ title: 'Verifying Payment', subtitle: 'Activating your Vino Fitness membership...' });
       await registrationService.verifyPayment(payment);
       await restoreDraft();
+      clearRegistrationStorage();
       showSuccess('Membership Activated!', 'Payment verified. Welcome to Vino Fitness Studio!');
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Unable to complete Razorpay payment');
@@ -690,7 +731,6 @@ export default function Register() {
 
   const handleChangeMembershipPlan = async () => {
     setLoadingMessage({ title: 'Reopening Plan Selection', subtitle: 'Loading active membership plans...' });
-    setLoadingMessage({ title: 'Resuming Registration', subtitle: 'Restoring your saved draft...' });
     setLoading(true);
     setError('');
     try {
@@ -702,35 +742,6 @@ export default function Register() {
       setCurrentStep(2);
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Unable to change membership plan');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const resume = async (event) => {
-    event.preventDefault();
-    setLoadingMessage({ title: 'Resuming Registration', subtitle: 'Restoring your saved draft...' });
-    setLoading(true);
-    setError('');
-
-    const targetEmail = (resumeEmail || basicData.email || '').trim().toLowerCase();
-    const targetPassword = resumePassword || basicData.password;
-
-    if (!targetEmail || !targetPassword) {
-      setError('Please enter both your registration email and password.');
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const hashedPassword = await hashPassword(targetPassword);
-      await registrationService.resume({ email: targetEmail, password: hashedPassword });
-      await restoreDraft(false);
-      setResumeMode(false);
-      setResumePassword('');
-      showSuccess('Draft Restored', 'Welcome back! Continue where you left off.');
-    } catch (err) {
-      setError(err.response?.data?.error || err.message || 'Unable to resume registration. Please check your credentials.');
     } finally {
       setLoading(false);
     }
@@ -1130,100 +1141,6 @@ export default function Register() {
                 </div>
               )}
             </div>
-
-            {/* Password */}
-            <div className="form-field-group">
-              <label className="form-field-label">
-                <span>Create Password <span className="req-star">*</span></span>
-                {fieldTouched.password && basicData.password && !fieldErrors.password && (
-                  <span className="field-success-msg" style={{ margin: 0 }}>
-                    <Check size={12} /> Strong
-                  </span>
-                )}
-              </label>
-              <div className="form-field-input-wrap reg-icon-input" style={{ position: 'relative' }}>
-                <Lock size={15} className="reg-input-icon" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={basicData.password}
-                  onChange={e => handlePasswordChange(e.target.value)}
-                  onBlur={() => handleBlur('password', validateRegistrationPassword)}
-                  placeholder="At least 8 chars (A-Z, a-z, 0-9, !@#)"
-                  className={fieldTouched.password && fieldErrors.password ? 'input-has-error' : (fieldTouched.password && basicData.password && !fieldErrors.password ? 'input-is-valid' : '')}
-                  style={{ paddingRight: '40px' }}
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#86868b', cursor: 'pointer', padding: 0 }}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-              {fieldTouched.password && fieldErrors.password && (
-                <div className="field-error-msg">
-                  <AlertCircle size={13} /> {fieldErrors.password}
-                </div>
-              )}
-              {basicData.password && (
-                <div className="password-criteria-box">
-                  <div className={`password-criteria-item ${passwordCriteria.minLength ? 'met' : ''}`}>
-                    {passwordCriteria.minLength ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
-                    At least 8 characters
-                  </div>
-                  <div className={`password-criteria-item ${passwordCriteria.hasUpper && passwordCriteria.hasLower ? 'met' : ''}`}>
-                    {passwordCriteria.hasUpper && passwordCriteria.hasLower ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
-                    Upper & lower letters
-                  </div>
-                  <div className={`password-criteria-item ${passwordCriteria.hasNumber ? 'met' : ''}`}>
-                    {passwordCriteria.hasNumber ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
-                    At least 1 number
-                  </div>
-                  <div className={`password-criteria-item ${passwordCriteria.hasSpecial ? 'met' : ''}`}>
-                    {passwordCriteria.hasSpecial ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
-                    Special char (!@#$...)
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Confirm Password */}
-            <div className="form-field-group">
-              <label className="form-field-label">
-                <span>Confirm Password <span className="req-star">*</span></span>
-                {fieldTouched.confirmPassword && basicData.confirmPassword && !fieldErrors.confirmPassword && (
-                  <span className="field-success-msg" style={{ margin: 0 }}>
-                    <Check size={12} /> Match
-                  </span>
-                )}
-              </label>
-              <div className="form-field-input-wrap reg-icon-input" style={{ position: 'relative' }}>
-                <Lock size={15} className="reg-input-icon" />
-                <input
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  value={basicData.confirmPassword}
-                  onChange={e => handleConfirmPasswordChange(e.target.value)}
-                  onBlur={() => handleBlur('confirmPassword', (val) => validateConfirmPassword(basicData.password, val))}
-                  placeholder="Re-type your password"
-                  className={fieldTouched.confirmPassword && fieldErrors.confirmPassword ? 'input-has-error' : (fieldTouched.confirmPassword && basicData.confirmPassword && !fieldErrors.confirmPassword ? 'input-is-valid' : '')}
-                  style={{ paddingRight: '40px' }}
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#86868b', cursor: 'pointer', padding: 0 }}
-                >
-                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-              {fieldTouched.confirmPassword && fieldErrors.confirmPassword && (
-                <div className="field-error-msg">
-                  <AlertCircle size={13} /> {fieldErrors.confirmPassword}
-                </div>
-              )}
-            </div>
           </div>
         </div>
       </div>
@@ -1239,252 +1156,252 @@ export default function Register() {
   const renderHealthDetails = () => {
     const liveBmi = calculateBMI();
     return (
-    <form onSubmit={handleHealthSubmit} className="registration-form" noValidate>
-      <div className="reg-step-header">
-        <span className="reg-step-eyebrow">STEP 02 OF 06 • HEALTH & FITNESS</span>
-        <h2>Health & Fitness Information</h2>
-        <p className="reg-step-subtitle">Optional medical details may be left blank. Your gym uses these details to support your training; access is restricted to you and authorized administrators.</p>
-      </div>
-
-      {liveBmi && (
-        <div className="live-bmi-banner">
-          <div className="live-bmi-left">
-            <Activity size={18} />
-            <span>Live Body Mass Index (BMI)</span>
-          </div>
-          <div className="live-bmi-right">
-            <strong>{liveBmi.value}</strong>
-            <span className={`live-bmi-badge ${liveBmi.category.toLowerCase()}`}>{liveBmi.category}</span>
-          </div>
+      <form onSubmit={handleHealthSubmit} className="registration-form" noValidate>
+        <div className="reg-step-header">
+          <span className="reg-step-eyebrow">STEP 02 OF 06 • HEALTH & FITNESS</span>
+          <h2>Health & Fitness Information</h2>
+          <p className="reg-step-subtitle">Optional medical details may be left blank. Your gym uses these details to support your training; access is restricted to you and authorized administrators.</p>
         </div>
-      )}
 
-      <div className={`health-consent-card ${healthConsent ? 'is-consented' : ''} ${fieldTouched.healthConsent && fieldErrors.healthConsent ? 'input-has-error' : ''}`}>
-        <label className="health-consent-label" htmlFor="health-consent-input">
-          <input
-            id="health-consent-input"
-            type="checkbox"
-            required
-            checked={healthConsent}
-            onChange={e => handleHealthConsentChange(e.target.checked)}
-          />
-          <div className="health-consent-text">
-            <span className="health-consent-title">Health Data Consent <em className="required-star">*</em></span>
-            <span className="health-consent-desc">I consent to the gym storing my health and fitness information for my membership.</span>
-          </div>
-        </label>
-        {fieldTouched.healthConsent && fieldErrors.healthConsent && (
-          <div className="field-error-msg" style={{ padding: '0 14px 10px' }}>
-            <AlertCircle size={13} /> {fieldErrors.healthConsent}
+        {liveBmi && (
+          <div className="live-bmi-banner">
+            <div className="live-bmi-left">
+              <Activity size={18} />
+              <span>Live Body Mass Index (BMI)</span>
+            </div>
+            <div className="live-bmi-right">
+              <strong>{liveBmi.value}</strong>
+              <span className={`live-bmi-badge ${liveBmi.category.toLowerCase()}`}>{liveBmi.category}</span>
+            </div>
           </div>
         )}
-      </div>
 
-      <div className="form-grid">
-        {/* Height */}
-        <div className="form-field-group">
-          <label className="form-field-label">
-            <span>Height (cm) <span className="req-star">*</span></span>
-            {fieldTouched.height && healthData.height && !fieldErrors.height && (
-              <span className="field-success-msg" style={{ margin: 0 }}>
-                <Check size={12} /> Valid
-              </span>
-            )}
-          </label>
-          <div className="form-field-input-wrap">
+        <div className={`health-consent-card ${healthConsent ? 'is-consented' : ''} ${fieldTouched.healthConsent && fieldErrors.healthConsent ? 'input-has-error' : ''}`}>
+          <label className="health-consent-label" htmlFor="health-consent-input">
             <input
-              type="number"
-              min={100}
-              max={250}
-              value={healthData.height}
-              onChange={e => handleHeightChange(e.target.value)}
-              onBlur={() => handleHealthBlur('height', validateHeight)}
-              placeholder="e.g. 175"
-              className={fieldTouched.height && fieldErrors.height ? 'input-has-error' : (fieldTouched.height && healthData.height && !fieldErrors.height ? 'input-is-valid' : '')}
+              id="health-consent-input"
+              type="checkbox"
               required
+              checked={healthConsent}
+              onChange={e => handleHealthConsentChange(e.target.checked)}
             />
-          </div>
-          {fieldTouched.height && fieldErrors.height && (
-            <div className="field-error-msg">
-              <AlertCircle size={13} /> {fieldErrors.height}
+            <div className="health-consent-text">
+              <span className="health-consent-title">Health Data Consent <em className="required-star">*</em></span>
+              <span className="health-consent-desc">I consent to the gym storing my health and fitness information for my membership.</span>
+            </div>
+          </label>
+          {fieldTouched.healthConsent && fieldErrors.healthConsent && (
+            <div className="field-error-msg" style={{ padding: '0 14px 10px' }}>
+              <AlertCircle size={13} /> {fieldErrors.healthConsent}
             </div>
           )}
         </div>
 
-        {/* Weight */}
-        <div className="form-field-group">
-          <label className="form-field-label">
-            <span>Weight (kg) <span className="req-star">*</span></span>
-            {fieldTouched.weight && healthData.weight && !fieldErrors.weight && (
-              <span className="field-success-msg" style={{ margin: 0 }}>
-                <Check size={12} /> Valid
-              </span>
+        <div className="form-grid">
+          {/* Height */}
+          <div className="form-field-group">
+            <label className="form-field-label">
+              <span>Height (cm) <span className="req-star">*</span></span>
+              {fieldTouched.height && healthData.height && !fieldErrors.height && (
+                <span className="field-success-msg" style={{ margin: 0 }}>
+                  <Check size={12} /> Valid
+                </span>
+              )}
+            </label>
+            <div className="form-field-input-wrap">
+              <input
+                type="number"
+                min={100}
+                max={250}
+                value={healthData.height}
+                onChange={e => handleHeightChange(e.target.value)}
+                onBlur={() => handleHealthBlur('height', validateHeight)}
+                placeholder="e.g. 175"
+                className={fieldTouched.height && fieldErrors.height ? 'input-has-error' : (fieldTouched.height && healthData.height && !fieldErrors.height ? 'input-is-valid' : '')}
+                required
+              />
+            </div>
+            {fieldTouched.height && fieldErrors.height && (
+              <div className="field-error-msg">
+                <AlertCircle size={13} /> {fieldErrors.height}
+              </div>
             )}
-          </label>
-          <div className="form-field-input-wrap">
-            <input
-              type="number"
-              min={30}
-              max={300}
-              value={healthData.weight}
-              onChange={e => handleWeightChange(e.target.value)}
-              onBlur={() => handleHealthBlur('weight', validateWeight)}
-              placeholder="e.g. 70"
-              className={fieldTouched.weight && fieldErrors.weight ? 'input-has-error' : (fieldTouched.weight && healthData.weight && !fieldErrors.weight ? 'input-is-valid' : '')}
-              required
-            />
           </div>
-          {fieldTouched.weight && fieldErrors.weight && (
-            <div className="field-error-msg">
-              <AlertCircle size={13} /> {fieldErrors.weight}
-            </div>
-          )}
-        </div>
 
-        {/* Fitness Goal */}
-        <div className="form-field-group">
-          <label className="form-field-label">
-            <span>Fitness Goal <span className="req-star">*</span></span>
-            {fieldTouched.fitnessGoal && healthData.fitnessGoal && !fieldErrors.fitnessGoal && (
-              <span className="field-success-msg" style={{ margin: 0 }}>
-                <Check size={12} /> Selected
-              </span>
+          {/* Weight */}
+          <div className="form-field-group">
+            <label className="form-field-label">
+              <span>Weight (kg) <span className="req-star">*</span></span>
+              {fieldTouched.weight && healthData.weight && !fieldErrors.weight && (
+                <span className="field-success-msg" style={{ margin: 0 }}>
+                  <Check size={12} /> Valid
+                </span>
+              )}
+            </label>
+            <div className="form-field-input-wrap">
+              <input
+                type="number"
+                min={30}
+                max={300}
+                value={healthData.weight}
+                onChange={e => handleWeightChange(e.target.value)}
+                onBlur={() => handleHealthBlur('weight', validateWeight)}
+                placeholder="e.g. 70"
+                className={fieldTouched.weight && fieldErrors.weight ? 'input-has-error' : (fieldTouched.weight && healthData.weight && !fieldErrors.weight ? 'input-is-valid' : '')}
+                required
+              />
+            </div>
+            {fieldTouched.weight && fieldErrors.weight && (
+              <div className="field-error-msg">
+                <AlertCircle size={13} /> {fieldErrors.weight}
+              </div>
             )}
-          </label>
-          <div className="form-field-input-wrap">
-            <select
-              value={healthData.fitnessGoal}
-              onChange={e => handleFitnessGoalChange(e.target.value)}
-              onBlur={() => handleHealthBlur('fitnessGoal', validateFitnessGoal)}
-              className={fieldTouched.fitnessGoal && fieldErrors.fitnessGoal ? 'input-has-error' : (fieldTouched.fitnessGoal && healthData.fitnessGoal && !fieldErrors.fitnessGoal ? 'input-is-valid' : '')}
-              required
-            >
-              <option value="">Select Goal</option>
-              <option value="weight_loss">Weight Loss</option>
-              <option value="muscle_gain">Muscle Gain</option>
-              <option value="strength">Strength</option>
-              <option value="general_fitness">General Fitness</option>
-              <option value="flexibility">Flexibility</option>
-            </select>
           </div>
-          {fieldTouched.fitnessGoal && fieldErrors.fitnessGoal && (
-            <div className="field-error-msg">
-              <AlertCircle size={13} /> {fieldErrors.fitnessGoal}
-            </div>
-          )}
-        </div>
 
-        {/* Exercise Experience */}
-        <div className="form-field-group">
-          <label className="form-field-label">
-            <span>Exercise Experience <span className="req-star">*</span></span>
-            {fieldTouched.exerciseExperience && healthData.exerciseExperience && !fieldErrors.exerciseExperience && (
-              <span className="field-success-msg" style={{ margin: 0 }}>
-                <Check size={12} /> Selected
-              </span>
+          {/* Fitness Goal */}
+          <div className="form-field-group">
+            <label className="form-field-label">
+              <span>Fitness Goal <span className="req-star">*</span></span>
+              {fieldTouched.fitnessGoal && healthData.fitnessGoal && !fieldErrors.fitnessGoal && (
+                <span className="field-success-msg" style={{ margin: 0 }}>
+                  <Check size={12} /> Selected
+                </span>
+              )}
+            </label>
+            <div className="form-field-input-wrap">
+              <select
+                value={healthData.fitnessGoal}
+                onChange={e => handleFitnessGoalChange(e.target.value)}
+                onBlur={() => handleHealthBlur('fitnessGoal', validateFitnessGoal)}
+                className={fieldTouched.fitnessGoal && fieldErrors.fitnessGoal ? 'input-has-error' : (fieldTouched.fitnessGoal && healthData.fitnessGoal && !fieldErrors.fitnessGoal ? 'input-is-valid' : '')}
+                required
+              >
+                <option value="">Select Goal</option>
+                <option value="weight_loss">Weight Loss</option>
+                <option value="muscle_gain">Muscle Gain</option>
+                <option value="strength">Strength</option>
+                <option value="general_fitness">General Fitness</option>
+                <option value="flexibility">Flexibility</option>
+              </select>
+            </div>
+            {fieldTouched.fitnessGoal && fieldErrors.fitnessGoal && (
+              <div className="field-error-msg">
+                <AlertCircle size={13} /> {fieldErrors.fitnessGoal}
+              </div>
             )}
-          </label>
-          <div className="form-field-input-wrap">
-            <select
-              value={healthData.exerciseExperience}
-              onChange={e => handleExerciseExperienceChange(e.target.value)}
-              onBlur={() => handleHealthBlur('exerciseExperience', validateExerciseExperience)}
-              className={fieldTouched.exerciseExperience && fieldErrors.exerciseExperience ? 'input-has-error' : (fieldTouched.exerciseExperience && healthData.exerciseExperience && !fieldErrors.exerciseExperience ? 'input-is-valid' : '')}
-              required
-            >
-              <option value="">Select Experience</option>
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-              <option value="not_applicable">Not Applicable</option>
-            </select>
           </div>
-          {fieldTouched.exerciseExperience && fieldErrors.exerciseExperience && (
-            <div className="field-error-msg">
-              <AlertCircle size={13} /> {fieldErrors.exerciseExperience}
+
+          {/* Exercise Experience */}
+          <div className="form-field-group">
+            <label className="form-field-label">
+              <span>Exercise Experience <span className="req-star">*</span></span>
+              {fieldTouched.exerciseExperience && healthData.exerciseExperience && !fieldErrors.exerciseExperience && (
+                <span className="field-success-msg" style={{ margin: 0 }}>
+                  <Check size={12} /> Selected
+                </span>
+              )}
+            </label>
+            <div className="form-field-input-wrap">
+              <select
+                value={healthData.exerciseExperience}
+                onChange={e => handleExerciseExperienceChange(e.target.value)}
+                onBlur={() => handleHealthBlur('exerciseExperience', validateExerciseExperience)}
+                className={fieldTouched.exerciseExperience && fieldErrors.exerciseExperience ? 'input-has-error' : (fieldTouched.exerciseExperience && healthData.exerciseExperience && !fieldErrors.exerciseExperience ? 'input-is-valid' : '')}
+                required
+              >
+                <option value="">Select Experience</option>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+                <option value="not_applicable">Not Applicable</option>
+              </select>
             </div>
-          )}
-        </div>
+            {fieldTouched.exerciseExperience && fieldErrors.exerciseExperience && (
+              <div className="field-error-msg">
+                <AlertCircle size={13} /> {fieldErrors.exerciseExperience}
+              </div>
+            )}
+          </div>
 
-        {/* Previous Diseases */}
-        <div className="form-field-group">
-          <label className="form-field-label">
-            <span>Previous Diseases</span>
-            <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
-          </label>
-          <div className="form-field-input-wrap">
-            <select
-              value={healthData.previousDiseases}
-              onChange={e => setHealthData({ ...healthData, previousDiseases: e.target.value })}
-            >
-              <option value="">None / Not Applicable</option>
-              <option value="diabetes">Diabetes</option>
-              <option value="hypertension">Hypertension</option>
-              <option value="heart_disease">Heart Disease</option>
-              <option value="asthma">Asthma</option>
-              <option value="other">Other</option>
-            </select>
+          {/* Previous Diseases */}
+          <div className="form-field-group">
+            <label className="form-field-label">
+              <span>Previous Diseases</span>
+              <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
+            </label>
+            <div className="form-field-input-wrap">
+              <select
+                value={healthData.previousDiseases}
+                onChange={e => setHealthData({ ...healthData, previousDiseases: e.target.value })}
+              >
+                <option value="">None / Not Applicable</option>
+                <option value="diabetes">Diabetes</option>
+                <option value="hypertension">Hypertension</option>
+                <option value="heart_disease">Heart Disease</option>
+                <option value="asthma">Asthma</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Recent Operations */}
+          <div className="form-field-group">
+            <label className="form-field-label">
+              <span>Recent Operations</span>
+              <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
+            </label>
+            <div className="form-field-input-wrap">
+              <select
+                value={healthData.recentOperations}
+                onChange={e => setHealthData({ ...healthData, recentOperations: e.target.value })}
+              >
+                <option value="">None / Not Applicable</option>
+                <option value="yes">Yes</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Health Notes */}
+          <div className="form-field-group full-width">
+            <label className="form-field-label">
+              <span>Health Notes</span>
+              <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
+            </label>
+            <div className="form-field-input-wrap">
+              <textarea
+                value={healthData.healthNotes}
+                onChange={e => setHealthData({ ...healthData, healthNotes: e.target.value })}
+                placeholder="Any medical conditions or notes we should be aware of..."
+                rows={3}
+              />
+            </div>
+          </div>
+
+          {/* Physical Limitations */}
+          <div className="form-field-group full-width">
+            <label className="form-field-label">
+              <span>Physical Limitations</span>
+              <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
+            </label>
+            <div className="form-field-input-wrap">
+              <textarea
+                value={healthData.physicalLimitations}
+                onChange={e => setHealthData({ ...healthData, physicalLimitations: e.target.value })}
+                placeholder="e.g. Lower back pain, shoulder mobility restrictions..."
+                rows={3}
+              />
+            </div>
           </div>
         </div>
-
-        {/* Recent Operations */}
-        <div className="form-field-group">
-          <label className="form-field-label">
-            <span>Recent Operations</span>
-            <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
-          </label>
-          <div className="form-field-input-wrap">
-            <select
-              value={healthData.recentOperations}
-              onChange={e => setHealthData({ ...healthData, recentOperations: e.target.value })}
-            >
-              <option value="">None / Not Applicable</option>
-              <option value="yes">Yes</option>
-            </select>
-          </div>
+        <div className="form-actions">
+          <button type="button" className="outline-btn" onClick={() => setCurrentStep(0)}>
+            <ArrowLeft /> Back
+          </button>
+          <button type="submit" className="lime-btn" disabled={loading}>
+            {loading ? <><Loader2 className="animate-spin" /> Saving...</> : <>Continue <ArrowRight /></>}
+          </button>
         </div>
-
-        {/* Health Notes */}
-        <div className="form-field-group full-width">
-          <label className="form-field-label">
-            <span>Health Notes</span>
-            <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
-          </label>
-          <div className="form-field-input-wrap">
-            <textarea
-              value={healthData.healthNotes}
-              onChange={e => setHealthData({ ...healthData, healthNotes: e.target.value })}
-              placeholder="Any medical conditions or notes we should be aware of..."
-              rows={3}
-            />
-          </div>
-        </div>
-
-        {/* Physical Limitations */}
-        <div className="form-field-group full-width">
-          <label className="form-field-label">
-            <span>Physical Limitations</span>
-            <span style={{ fontSize: '11px', color: '#71717a' }}>Optional</span>
-          </label>
-          <div className="form-field-input-wrap">
-            <textarea
-              value={healthData.physicalLimitations}
-              onChange={e => setHealthData({ ...healthData, physicalLimitations: e.target.value })}
-              placeholder="e.g. Lower back pain, shoulder mobility restrictions..."
-              rows={3}
-            />
-          </div>
-        </div>
-      </div>
-      <div className="form-actions">
-        <button type="button" className="outline-btn" onClick={() => setCurrentStep(0)}>
-          <ArrowLeft /> Back
-        </button>
-        <button type="submit" className="lime-btn" disabled={loading}>
-          {loading ? <><Loader2 className="animate-spin" /> Saving...</> : <>Continue <ArrowRight /></>}
-        </button>
-      </div>
-    </form>
+      </form>
     );
   };
 
@@ -2124,6 +2041,112 @@ export default function Register() {
           </div>
         </div>
 
+        {/* Account Password Setup (Final Step) */}
+        <div className="review-card" style={{ marginTop: '4px' }}>
+          <div className="review-card-head">
+            <div className="review-card-title">
+              <Lock size={18} className="review-title-icon" />
+              <span>Create Account Password</span>
+            </div>
+            <span className="reg-optional-pill" style={{ color: '#deff34', borderColor: 'rgba(222,255,52,0.3)' }}>Required to Activate</span>
+          </div>
+          <div className="review-card-body">
+            <div className="form-grid" style={{ marginBottom: 0 }}>
+              <div className="form-field-group">
+                <label className="form-field-label">
+                  <span>Create Password <span className="req-star">*</span></span>
+                  {fieldTouched.password && basicData.password && !fieldErrors.password && (
+                    <span className="field-success-msg" style={{ margin: 0 }}>
+                      <Check size={12} /> Strong
+                    </span>
+                  )}
+                </label>
+                <div className="form-field-input-wrap reg-icon-input" style={{ position: 'relative' }}>
+                  <Lock size={15} className="reg-input-icon" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={basicData.password}
+                    onChange={e => handlePasswordChange(e.target.value)}
+                    onBlur={() => handleBlur('password', validateRegistrationPassword)}
+                    placeholder="At least 8 chars (A-Z, a-z, 0-9, !@#)"
+                    className={fieldTouched.password && fieldErrors.password ? 'input-has-error' : (fieldTouched.password && basicData.password && !fieldErrors.password ? 'input-is-valid' : '')}
+                    style={{ paddingRight: '40px' }}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#86868b', cursor: 'pointer', padding: 0 }}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                {fieldTouched.password && fieldErrors.password && (
+                  <div className="field-error-msg">
+                    <AlertCircle size={13} /> {fieldErrors.password}
+                  </div>
+                )}
+                {basicData.password && (
+                  <div className="password-criteria-box">
+                    <div className={`password-criteria-item ${passwordCriteria.minLength ? 'met' : ''}`}>
+                      {passwordCriteria.minLength ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
+                      At least 8 characters
+                    </div>
+                    <div className={`password-criteria-item ${passwordCriteria.hasUpper && passwordCriteria.hasLower ? 'met' : ''}`}>
+                      {passwordCriteria.hasUpper && passwordCriteria.hasLower ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
+                      Upper & lower letters
+                    </div>
+                    <div className={`password-criteria-item ${passwordCriteria.hasNumber ? 'met' : ''}`}>
+                      {passwordCriteria.hasNumber ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
+                      At least 1 number
+                    </div>
+                    <div className={`password-criteria-item ${passwordCriteria.hasSpecial ? 'met' : ''}`}>
+                      {passwordCriteria.hasSpecial ? <Check size={12} strokeWidth={3} /> : <span>•</span>}
+                      Special char (!@#$...)
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="form-field-group">
+                <label className="form-field-label">
+                  <span>Confirm Password <span className="req-star">*</span></span>
+                  {fieldTouched.confirmPassword && basicData.confirmPassword && !fieldErrors.confirmPassword && (
+                    <span className="field-success-msg" style={{ margin: 0 }}>
+                      <Check size={12} /> Match
+                    </span>
+                  )}
+                </label>
+                <div className="form-field-input-wrap reg-icon-input" style={{ position: 'relative' }}>
+                  <Lock size={15} className="reg-input-icon" />
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={basicData.confirmPassword}
+                    onChange={e => handleConfirmPasswordChange(e.target.value)}
+                    onBlur={() => handleBlur('confirmPassword', (val) => validateConfirmPassword(basicData.password, val))}
+                    placeholder="Re-type your password"
+                    className={fieldTouched.confirmPassword && fieldErrors.confirmPassword ? 'input-has-error' : (fieldTouched.confirmPassword && basicData.confirmPassword && !fieldErrors.confirmPassword ? 'input-is-valid' : '')}
+                    style={{ paddingRight: '40px' }}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#86868b', cursor: 'pointer', padding: 0 }}
+                  >
+                    {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                {fieldTouched.confirmPassword && fieldErrors.confirmPassword && (
+                  <div className="field-error-msg">
+                    <AlertCircle size={13} /> {fieldErrors.confirmPassword}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* Actions */}
         <div className="form-actions review-actions">
           <button type="button" className="outline-btn" onClick={() => setCurrentStep(4)}>
@@ -2221,15 +2244,6 @@ export default function Register() {
             <ArrowLeft size={16} /> Back to Home
           </button>
           <div className="reg-top-nav-right">
-            {!completed && !resumeMode && currentStep === 0 && (
-              <button
-                type="button"
-                className="reg-resume-pill"
-                onClick={() => { setError(''); setResumeMode(true); }}
-              >
-                Already started? <strong>Resume</strong>
-              </button>
-            )}
             <button
               type="button"
               className="reg-login-pill"
@@ -2250,7 +2264,7 @@ export default function Register() {
               {STEPS.map((step, index) => {
                 const isActive = index === currentStep && !completed;
                 const isDone = completed || index < currentStep;
-                const isClickable = !completed && !resumeMode && registrationStatus === 'in_progress' && index < currentStep;
+                const isClickable = !completed && registrationStatus === 'in_progress' && index < currentStep;
                 return (
                   <button
                     key={step.id}
@@ -2284,121 +2298,68 @@ export default function Register() {
             </div>
           )}
 
-        {completed ? (
-          <section className="review-step completed-step">
-            <div className="completed-card">
-              <div className="completed-icon-wrap">
-                <Check size={44} />
-              </div>
-              <span className="reg-step-eyebrow" style={{ marginBottom: '6px' }}>
-                {registrationStatus === 'completed' ? 'MEMBERSHIP ACTIVE' : 'STEP 06 OF 06 • SECURE CHECKOUT'}
-              </span>
-              <h2>{registrationStatus === 'completed' ? 'Membership Activated!' : 'Registration Saved — Ready for Payment'}</h2>
-              <p className="completed-desc">
-                {registrationStatus === 'completed'
-                  ? 'Your payment has been verified. Welcome to Vino Fitness Studio! Sign in to access your member dashboard.'
-                  : 'Your profile has been saved securely. Complete your Razorpay payment to activate your membership; biometrics are not required. Your requested slot is confirmed during activation.'}
-              </p>
-
-              {selectedPlans.length > 0 && (
-                <div className="completed-summary-box">
-                  <div className="completed-summary-item">
-                    <span>{selectedPlans.length > 1 ? 'Membership Packages' : 'Membership Plan'}</span>
-                    <strong>{selectedPlansLabel}</strong>
-                  </div>
-                  <div className="completed-summary-item">
-                    <span>Time Slot</span>
-                    <strong>{selectedSlot ? `${selectedSlot.name} (${selectedSlot.startTime} – ${selectedSlot.endTime})` : '—'}</strong>
-                  </div>
-                  <div className="completed-summary-item">
-                    <span>Total Payable</span>
-                    <strong className="accent-price">₹{totalSelectedPrice.toLocaleString('en-IN')}</strong>
-                  </div>
+          {completed ? (
+            <section className="review-step completed-step">
+              <div className="completed-card">
+                <div className="completed-icon-wrap">
+                  <Check size={44} />
                 </div>
-              )}
+                <span className="reg-step-eyebrow" style={{ marginBottom: '6px' }}>
+                  {registrationStatus === 'completed' ? 'MEMBERSHIP ACTIVE' : 'STEP 06 OF 06 • SECURE CHECKOUT'}
+                </span>
+                <h2>{registrationStatus === 'completed' ? 'Membership Activated!' : 'Registration Saved — Ready for Payment'}</h2>
+                <p className="completed-desc">
+                  {registrationStatus === 'completed'
+                    ? 'Your payment has been verified. Welcome to Vino Fitness Studio! Sign in to access your member dashboard.'
+                    : 'Your profile has been saved securely. Complete your Razorpay payment to activate your membership; biometrics are not required. Your requested slot is confirmed during activation.'}
+                </p>
 
-              <div className="completed-actions">
-                {registrationStatus === 'completed' ? (
-                  <button className="lime-btn" onClick={() => navigate('/login')}>
-                    Sign in to Member Dashboard <ArrowRight size={16} />
-                  </button>
-                ) : (
-                  <>
-                    <button className="lime-btn pay-now-btn" disabled={loading} onClick={beginCheckout}>
-                      <CreditCard size={18} /> Pay with Razorpay (₹{totalSelectedPrice.toLocaleString('en-IN')})
+                {selectedPlans.length > 0 && (
+                  <div className="completed-summary-box">
+                    <div className="completed-summary-item">
+                      <span>{selectedPlans.length > 1 ? 'Membership Packages' : 'Membership Plan'}</span>
+                      <strong>{selectedPlansLabel}</strong>
+                    </div>
+                    <div className="completed-summary-item">
+                      <span>Time Slot</span>
+                      <strong>{selectedSlot ? `${selectedSlot.name} (${selectedSlot.startTime} – ${selectedSlot.endTime})` : '—'}</strong>
+                    </div>
+                    <div className="completed-summary-item">
+                      <span>Total Payable</span>
+                      <strong className="accent-price">₹{totalSelectedPrice.toLocaleString('en-IN')}</strong>
+                    </div>
+                  </div>
+                )}
+
+                <div className="completed-actions">
+                  {registrationStatus === 'completed' ? (
+                    <button className="lime-btn" onClick={() => navigate('/login')}>
+                      Sign in to Member Dashboard <ArrowRight size={16} />
                     </button>
-                    <button className="outline-btn" disabled={loading} onClick={handleChangeMembershipPlan}>
-                      <Edit3 size={16} /> Change Membership Plan
-                    </button>
-                    <button className="outline-btn" disabled={loading} onClick={() => restoreDraft(false)}>
-                      Refresh Payment Status
-                    </button>
-                  </>
+                  ) : (
+                    <>
+                      <button className="lime-btn pay-now-btn" disabled={loading} onClick={beginCheckout}>
+                        <CreditCard size={18} /> Pay with Razorpay (₹{totalSelectedPrice.toLocaleString('en-IN')})
+                      </button>
+                      <button className="outline-btn" disabled={loading} onClick={handleChangeMembershipPlan}>
+                        <Edit3 size={16} /> Change Membership Plan
+                      </button>
+                      <button className="outline-btn" disabled={loading} onClick={() => restoreDraft(false)}>
+                        Refresh Payment Status
+                      </button>
+                    </>
+                  )}
+                </div>
+                {registrationStatus !== 'completed' && (
+                  <small className="completed-help">
+                    If you closed the payment window, click "Pay with Razorpay" above to retry, or change your membership plan anytime before paying.
+                  </small>
                 )}
               </div>
-              {registrationStatus !== 'completed' && (
-                <small className="completed-help">
-                  If you closed the payment window, click "Pay with Razorpay" above to retry, or change your membership plan anytime before paying.
-                </small>
-              )}
-            </div>
-          </section>
-        ) : resumeMode ? (
-          <form className="registration-form" onSubmit={resume} noValidate>
-          <h2>Resume your registration</h2>
-          <p style={{ color: '#86868b', fontSize: '13.5px', marginTop: '-6px', marginBottom: '20px' }}>
-            Enter the email address and password you used when starting your registration to continue where you left off.
-          </p>
-          <div className="form-grid">
-            <div className="form-field-group full-width">
-              <label className="form-field-label">
-                <span>Registration Email <span className="req-star">*</span></span>
-              </label>
-              <div className="form-field-input-wrap">
-                <input
-                  type="email"
-                  required
-                  value={resumeEmail || basicData.email}
-                  onChange={(e) => setResumeEmail(e.target.value)}
-                  placeholder="e.g. name@domain.com"
-                />
-              </div>
-            </div>
-            <div className="form-field-group full-width">
-              <label className="form-field-label">
-                <span>Password <span className="req-star">*</span></span>
-              </label>
-              <div className="form-field-input-wrap" style={{ position: 'relative' }}>
-                <input
-                  type={resumeShowPassword ? 'text' : 'password'}
-                  required
-                  value={resumePassword || basicData.password}
-                  onChange={(e) => setResumePassword(e.target.value)}
-                  placeholder="Enter your registration password"
-                  style={{ paddingRight: '40px' }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setResumeShowPassword(!resumeShowPassword)}
-                  style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#86868b', cursor: 'pointer', padding: 0 }}
-                >
-                  {resumeShowPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-          </div>
-          <div className="form-actions" style={{ marginTop: '20px' }}>
-            <button type="submit" className="lime-btn" disabled={loading}>
-              {loading ? <><Loader2 className="animate-spin" size={16} /> Verifying...</> : <>Resume Registration <ArrowRight size={16} /></>}
-            </button>
-            <button type="button" className="outline-btn" onClick={() => setResumeMode(false)}>
-              Back
-            </button>
-          </div>
-        </form>
-        ) : (
-          renderStep()
-        )}
+            </section>
+          ) : (
+            renderStep()
+          )}
         </div>
 
       </section>

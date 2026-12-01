@@ -9,7 +9,12 @@ exports.getUsers = async (req, res, next) => {
     const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
     const query = {};
-    if (['admin', 'reception', 'trainer', 'member'].includes(req.query.role)) query.role = req.query.role;
+    if (['admin', 'reception', 'trainer', 'kiosk', 'member'].includes(req.query.role)) {
+      query.role = req.query.role;
+    } else {
+      // Staff accounts list excludes gym members by default
+      query.role = { $ne: 'member' };
+    }
     if (req.query.active === 'true') query.isActive = true;
     if (req.query.active === 'false') query.isActive = false;
     if (req.query.search) {

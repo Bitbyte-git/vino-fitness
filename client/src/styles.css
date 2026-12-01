@@ -14380,6 +14380,8 @@ svg.icon-danger {
   font-size: 12.5px !important;
   color: var(--white) !important;
   white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
   vertical-align: middle !important;
   box-sizing: border-box !important;
@@ -14632,34 +14634,45 @@ svg.icon-danger {
 /* ─────────────────────────────────────────────────────────────
    4. MEMBERSHIPS MODULE (8 Columns: Member, Plan, Start, End, Due, Status, Payment, Actions)
    ───────────────────────────────────────────────────────────── */
+.memberships-table.admin-table {
+  min-width: 1080px !important;
+}
+
+.memberships-table.admin-table th,
+.memberships-table.admin-table td {
+  padding: 13px 8px !important;
+}
+
 .memberships-table.admin-table th.col-member,
 .memberships-table.admin-table td.col-member {
-  width: 20% !important;
+  width: 17% !important;
   text-align: left !important;
-  padding-left: 20px !important;
+  padding-left: 18px !important;
 }
 
 .memberships-table.admin-table th.col-membershipPlan,
 .memberships-table.admin-table td.col-membershipPlan {
-  width: 17% !important;
-  text-align: center !important;
+  width: 20% !important;
+  text-align: left !important;
+  white-space: normal !important;
+  line-height: 1.35 !important;
 }
 
 .memberships-table.admin-table th.col-startDate,
 .memberships-table.admin-table td.col-startDate {
-  width: 10% !important;
+  width: 9.5% !important;
   text-align: center !important;
 }
 
 .memberships-table.admin-table th.col-endDate,
 .memberships-table.admin-table td.col-endDate {
-  width: 10% !important;
+  width: 9.5% !important;
   text-align: center !important;
 }
 
 .memberships-table.admin-table th.col-pendingAmount,
 .memberships-table.admin-table td.col-pendingAmount {
-  width: 11% !important;
+  width: 13% !important;
   text-align: center !important;
 }
 
@@ -14671,15 +14684,15 @@ svg.icon-danger {
 
 .memberships-table.admin-table th.col-paymentStatus,
 .memberships-table.admin-table td.col-paymentStatus {
-  width: 10% !important;
+  width: 11% !important;
   text-align: center !important;
 }
 
 .memberships-table.admin-table th.col-actions,
 .memberships-table.admin-table td.col-actions {
-  width: 12% !important;
+  width: 10% !important;
   text-align: right !important;
-  padding-right: 20px !important;
+  padding-right: 18px !important;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -16926,4 +16939,229 @@ svg.icon-danger {
   font-size: 24px;
   font-weight: 800;
   color: #deff34;
+}
+
+/* ═══ Luxury Table Action Dropdown Menu Polish ═══ */
+.action-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.action-dropdown-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  min-width: 170px;
+  padding: 6px !important;
+  border-radius: 12px !important;
+  background: rgba(16, 18, 16, 0.98) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.68) !important;
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px !important;
+}
+
+.action-dropdown-menu.drop-up {
+  top: auto !important;
+  bottom: calc(100% + 6px) !important;
+}
+
+.action-dropdown-menu > button,
+.action-dropdown-menu > .outline-btn {
+  width: 100% !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  border: none !important;
+  background: transparent !important;
+  border-radius: 8px !important;
+  padding: 9px 12px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+
+.action-dropdown-menu > button:hover,
+.action-dropdown-menu > .outline-btn:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+}
+
+.action-dropdown-menu > .btn-warning:hover {
+  background: rgba(245, 158, 11, 0.12) !important;
+}
+
+.action-dropdown-menu > .btn-destructive:hover {
+  background: rgba(239, 68, 68, 0.12) !important;
+}
+
+.luxury-action-menu {
+  z-index: 9999;
+  min-width: 178px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(16, 18, 16, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.luxury-action-menu > button,
+.luxury-action-menu > .outline-btn {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  border: none !important;
+  background: transparent !important;
+  color: #e4e8de;
+  border-radius: 8px !important;
+  padding: 9px 12px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  gap: 10px !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.luxury-action-menu > button:hover,
+.luxury-action-menu > .outline-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f7f8f4;
+}
+
+.luxury-action-menu > .btn-warning {
+  color: #fbbf24;
+}
+
+.luxury-action-menu > .btn-warning:hover {
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.luxury-action-menu > .btn-destructive {
+  color: #f87171;
+}
+
+.luxury-action-menu > .btn-destructive:hover {
+  background: rgba(239, 68, 68, 0.12);
+}
+
+/* ═══ Unified Attendance Toolbar Alignment ═══ */
+.attendance-unified-toolbar {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  align-items: stretch !important;
+}
+
+.attendance-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.attendance-toolbar-row::-webkit-scrollbar {
+  display: none;
+}
+
+.attendance-toolbar-row .attendance-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.attendance-toolbar-row .attendance-date-range-bar {
+  padding: 2px 8px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.attendance-toolbar-row .attendance-date-label input[type="date"] {
+  width: 106px !important;
+  font-size: 11.5px !important;
+  padding: 0 2px !important;
+  height: 28px !important;
+}
+
+.attendance-toolbar-row .attendance-date-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+}
+
+.attendance-toolbar-row .preset-chip {
+  padding: 4px 8px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap;
+}
+
+.attendance-select-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.attendance-select-filters select {
+  height: 34px !important;
+  padding: 0 10px !important;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e4e8de;
+  font-size: 12px;
+  font-weight: 500;
+  color-scheme: dark;
+  cursor: pointer;
+  white-space: nowrap;
+  width: auto !important;
+}
+
+.attendance-toolbar-utils {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.attendance-toolbar-utils button {
+  height: 34px !important;
+  padding: 0 11px !important;
+  font-size: 12px !important;
+  white-space: nowrap;
+}
+
+.attendance-toolbar-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.attendance-toolbar-bottom .attendance-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }

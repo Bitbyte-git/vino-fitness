@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services';
 import { CalendarDays, Loader2, Plus, RefreshCw, Download, Fingerprint, SlidersHorizontal, RotateCcw, Search, X, CheckCircle2, AlertCircle, CreditCard, LogOut, Clock, Clock3, Target, Flame, UserRound, Edit3, AlertTriangle, ChevronDown, Award, Dumbbell, MapPin, Phone, Mail, ShieldCheck, Sparkles, HeartPulse, User, Calendar, Bell, ChevronRight, Check, ArrowRight } from 'lucide-react';
@@ -463,6 +464,9 @@ export default function Operations({ section, user, query = '' }) {
           } catch {
             // ignore fallback
           }
+        }
+        if (section === 'users') {
+          list = list.filter((u) => String(u.role || '').toLowerCase() !== 'member');
         }
         setRows(list); setPagination(data?.pagination || null);
         if (section === 'availability') {
@@ -1480,7 +1484,7 @@ export default function Operations({ section, user, query = '' }) {
       </div>
     )}
 
-    {filterableSections.includes(section) && (
+    {filterableSections.includes(section) && section !== 'attendance' && (
       <div className="section-filter-bar">
         <div className="filter-bar-header">
           <SlidersHorizontal size={14} />
@@ -1709,81 +1713,117 @@ export default function Operations({ section, user, query = '' }) {
       </div>
     )}
     {section === 'attendance' ? (
-      <div className="attendance-luxury-toolbar">
-        <div className="attendance-toolbar-left">
-          <div className="attendance-date-range-bar">
-            <label className="attendance-date-label">
-              <span className="date-tag">FROM</span>
-              <input
-                aria-label="From date"
-                type="date"
-                value={startDate}
-                onChange={e => setStartDate(e.target.value)}
-                onKeyDown={event => event.preventDefault()}
-                onPaste={event => event.preventDefault()}
-                onClick={calendarOnly}
-              />
-              <CalendarDays size={14} className="calendar-icon" />
-            </label>
-            <span className="date-arrow">→</span>
-            <label className="attendance-date-label">
-              <span className="date-tag">TO</span>
-              <input
-                aria-label="To date"
-                type="date"
-                value={endDate}
-                min={startDate}
-                onChange={e => setEndDate(e.target.value)}
-                onKeyDown={event => event.preventDefault()}
-                onPaste={event => event.preventDefault()}
-                onClick={calendarOnly}
-              />
-              <CalendarDays size={14} className="calendar-icon" />
-            </label>
+      <div className="attendance-luxury-toolbar attendance-unified-toolbar">
+        <div className="attendance-toolbar-row">
+          <div className="attendance-toolbar-left">
+            <div className="attendance-date-range-bar">
+              <label className="attendance-date-label">
+                <span className="date-tag">FROM</span>
+                <input
+                  aria-label="From date"
+                  type="date"
+                  value={startDate}
+                  onChange={e => setStartDate(e.target.value)}
+                  onKeyDown={event => event.preventDefault()}
+                  onPaste={event => event.preventDefault()}
+                  onClick={calendarOnly}
+                />
+                <CalendarDays size={14} className="calendar-icon" />
+              </label>
+              <span className="date-arrow">→</span>
+              <label className="attendance-date-label">
+                <span className="date-tag">TO</span>
+                <input
+                  aria-label="To date"
+                  type="date"
+                  value={endDate}
+                  min={startDate}
+                  onChange={e => setEndDate(e.target.value)}
+                  onKeyDown={event => event.preventDefault()}
+                  onPaste={event => event.preventDefault()}
+                  onClick={calendarOnly}
+                />
+                <CalendarDays size={14} className="calendar-icon" />
+              </label>
+            </div>
+
+            <div className="attendance-date-presets">
+              <button
+                type="button"
+                className={`preset-chip ${datePreset === 'today' ? 'active' : ''}`}
+                onClick={() => applyDatePreset('today')}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                className={`preset-chip ${datePreset === 'yesterday' ? 'active' : ''}`}
+                onClick={() => applyDatePreset('yesterday')}
+              >
+                Yesterday
+              </button>
+              <button
+                type="button"
+                className={`preset-chip ${datePreset === '7days' ? 'active' : ''}`}
+                onClick={() => applyDatePreset('7days')}
+              >
+                7 Days
+              </button>
+              <button
+                type="button"
+                className={`preset-chip ${datePreset === 'month' ? 'active' : ''}`}
+                onClick={() => applyDatePreset('month')}
+              >
+                Month
+              </button>
+            </div>
+
+            <div className="attendance-select-filters">
+              <select
+                aria-label="Filter by session"
+                value={filters.session}
+                onChange={e => handleFilterChange('session', e.target.value)}
+              >
+                <option value="all">All Sessions</option>
+                <option value="morning">Morning (5AM–12PM)</option>
+                <option value="afternoon">Afternoon (12PM–4PM)</option>
+                <option value="evening">Evening (4PM–10PM)</option>
+              </select>
+              <select
+                aria-label="Filter by status"
+                value={filters.attendanceStatus}
+                onChange={e => handleFilterChange('attendanceStatus', e.target.value)}
+              >
+                <option value="all">All Statuses</option>
+                <option value="present">Present</option>
+                <option value="late">Late Arrival</option>
+                <option value="early_leave">Early Departure</option>
+                <option value="absent">Absent</option>
+              </select>
+            </div>
           </div>
 
-          <div className="attendance-date-presets">
-            <button
-              type="button"
-              className={`preset-chip ${datePreset === 'today' ? 'active' : ''}`}
-              onClick={() => applyDatePreset('today')}
-            >
-              Today
+          <div className="attendance-toolbar-utils">
+            {activeFilterCount > 0 && (
+              <button type="button" className="filter-clear-btn" onClick={resetAllFilters}>
+                <RotateCcw size={12} /> Clear ({activeFilterCount})
+              </button>
+            )}
+            <button className="outline-btn reload-btn" onClick={() => setRevision(v => v + 1)} title="Refresh records">
+              <RefreshCw size={14} /> Reload
             </button>
-            <button
-              type="button"
-              className={`preset-chip ${datePreset === 'yesterday' ? 'active' : ''}`}
-              onClick={() => applyDatePreset('yesterday')}
-            >
-              Yesterday
-            </button>
-            <button
-              type="button"
-              className={`preset-chip ${datePreset === '7days' ? 'active' : ''}`}
-              onClick={() => applyDatePreset('7days')}
-            >
-              7 Days
-            </button>
-            <button
-              type="button"
-              className={`preset-chip ${datePreset === 'month' ? 'active' : ''}`}
-              onClick={() => applyDatePreset('month')}
-            >
-              Month
+            <button className="outline-btn export-btn" disabled={!visible.length} onClick={exportRows} title="Download CSV">
+              <Download size={14} /> Export CSV
             </button>
           </div>
-
-          <button className="outline-btn reload-btn" onClick={() => setRevision(v => v + 1)} title="Refresh records">
-            <RefreshCw size={14} /> Reload
-          </button>
-          <button className="outline-btn export-btn" disabled={!visible.length} onClick={exportRows} title="Download CSV">
-            <Download size={14} /> Export CSV
-          </button>
         </div>
 
-        <div className="attendance-toolbar-right">
+        <div className="attendance-toolbar-bottom">
+          <span className="filter-results-badge">
+            Showing <b>{visible.length}</b> {pagination?.total ? `of ${pagination.total}` : 'records'}
+          </span>
           {staff && (
-            <>
+            <div className="attendance-toolbar-right">
               <button
                 className="lime-btn action-checkin-btn"
                 onClick={() => begin('Manual check-in', 'post', '/attendance/manual-checkin', [member, field('notes', 'Entry reason')])}
@@ -1805,7 +1845,7 @@ export default function Operations({ section, user, query = '' }) {
                 <span>Open Kiosk</span>
                 <span className="kiosk-arrow">↗</span>
               </button>
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -2197,27 +2237,41 @@ export default function Operations({ section, user, query = '' }) {
           </table>
         </div>
       </section>)}
-    {pagination && <div className="form-actions"><button className="outline-btn" disabled={page <= 1} onClick={() => setPage(v => v - 1)}>Previous</button><span>Page {page} of {pagination.pages || 1} ? {pagination.total} records</span><button className="outline-btn" disabled={page >= pagination.pages} onClick={() => setPage(v => v + 1)}>Next</button></div>}
+    {pagination && <div className="form-actions"><button className="outline-btn" disabled={page <= 1} onClick={() => setPage(v => v - 1)}>Previous</button><span>Page {page} of {pagination.pages || 1} • {pagination.total} records</span><button className="outline-btn" disabled={page >= pagination.pages} onClick={() => setPage(v => v + 1)}>Next</button></div>}
   </div>;
 }
 
 function ActionMenu({ actions = [] }) {
   const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState({ top: 0, right: 0, dropUp: false });
+  const triggerRef = useRef(null);
   const menuRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
     const onOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) setOpen(false);
+      if (
+        triggerRef.current?.contains(e.target) ||
+        menuRef.current?.contains(e.target)
+      ) {
+        return;
+      }
+      setOpen(false);
     };
     const onEsc = (e) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    const onScrollOrResize = () => setOpen(false);
+
     document.addEventListener('mousedown', onOutside);
     document.addEventListener('keydown', onEsc);
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('resize', onScrollOrResize);
     return () => {
       document.removeEventListener('mousedown', onOutside);
       document.removeEventListener('keydown', onEsc);
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
     };
   }, [open]);
 
@@ -2225,22 +2279,54 @@ function ActionMenu({ actions = [] }) {
   if (!items.length) return null;
   if (items.length === 1) return items[0];
 
+  const handleToggle = () => {
+    if (!open && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const tableBox = triggerRef.current.closest('.table-card, .table-wrap, table');
+      const tableRect = tableBox?.getBoundingClientRect();
+      const estimatedHeight = Math.max(260, items.length * 48 + 40);
+      const spaceBelowViewport = window.innerHeight - rect.bottom;
+      const spaceBelowTable = tableRect ? tableRect.bottom - rect.bottom : spaceBelowViewport;
+      const shouldDropUp =
+        (spaceBelowViewport < estimatedHeight || spaceBelowTable < 140) &&
+        rect.top > 180;
+      setMenuPos({
+        top: shouldDropUp ? rect.top - 6 : rect.bottom + 6,
+        right: Math.max(12, window.innerWidth - rect.right),
+        dropUp: shouldDropUp,
+      });
+    }
+    setOpen((v) => !v);
+  };
+
   return (
-    <div className="action-dropdown" ref={menuRef}>
+    <div className="action-dropdown" ref={triggerRef}>
       <button
         type="button"
         className={`action-dropdown-trigger${open ? ' open' : ''}`}
-        onClick={() => setOpen(v => !v)}
+        onClick={handleToggle}
         aria-expanded={open}
       >
         <span>Actions</span>
         <ChevronDown size={14} />
       </button>
-      {open && (
-        <div className="action-dropdown-menu" onClick={() => setOpen(false)}>
-          {items}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className={`luxury-action-menu${menuPos.dropUp ? ' drop-up' : ''}`}
+            style={{
+              position: 'fixed',
+              top: `${menuPos.top}px`,
+              right: `${menuPos.right}px`,
+              transform: menuPos.dropUp ? 'translateY(-100%)' : 'none',
+            }}
+            onClick={() => setOpen(false)}
+          >
+            {items}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

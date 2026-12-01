@@ -589,20 +589,13 @@ export default function Login() {
               </button>
             </form>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '20px', fontSize: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '20px', fontSize: '12px' }}>
               <button
                 type="button"
                 onClick={() => nav('/register')}
                 style={{ background: 'none', border: 'none', color: 'var(--lime)', cursor: 'pointer', padding: 0, fontSize: '12px', fontWeight: 500 }}
               >
                 Register Membership
-              </button>
-              <button
-                type="button"
-                onClick={() => nav('/register?resume=true')}
-                style={{ background: 'none', border: 'none', color: '#86868b', cursor: 'pointer', padding: 0, fontSize: '12px' }}
-              >
-                Resume Registration
               </button>
             </div>
 
