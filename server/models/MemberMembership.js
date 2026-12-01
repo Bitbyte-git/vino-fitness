@@ -11,6 +11,10 @@ const memberMembershipSchema = new mongoose.Schema({
     ref: 'MembershipPlan',
     required: true,
   },
+  packagePlans: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'MembershipPlan',
+  }],
   startDate: {
     type: Date,
     required: [true, 'Please provide start date'],
@@ -18,6 +22,25 @@ const memberMembershipSchema = new mongoose.Schema({
   endDate: {
     type: Date,
     required: [true, 'Please provide end date'],
+  },
+  totalDays: {
+    type: Number,
+    min: 1,
+  },
+  usedDays: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  remainingDays: {
+    type: Number,
+    min: 0,
+  },
+  holdExpiresAt: {
+    type: Date,
+  },
+  lastAttendanceCreditDate: {
+    type: String,
   },
   action: {
     type: String,

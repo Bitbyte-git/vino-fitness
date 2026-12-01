@@ -13,6 +13,7 @@ const Payment = require('../models/Payment');
 const RegistrationDraft = require('../models/RegistrationDraft');
 const { generateMemberId } = require('../services/memberService');
 const { addMonthsClamped } = require('../utils/date');
+const { initializeMembershipCredits } = require('../utils/membershipCredits');
 const cloudinaryService = require('../services/cloudinaryService');
 
 const makeError = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
@@ -186,7 +187,29 @@ exports.submitHealthDetails = async (req, res, next) => {
 exports.getAvailablePlans = async (req, res, next) => {
   try {
     const plans = await MembershipPlan.find({ status: 'active' }).sort({ price: 1 });
-    res.status(200).json({ success: true, count: plans.length, data: plans });
+    const activeSlots = await GymTimeSlot.find({ status: 'active', dayOfWeek: 'monday' });
+
+    const openSlots = [];
+    for (const slot of activeSlots) {
+      if (slot.currentCapacity >= slot.maxCapacity) continue;
+      try {
+        await validateSlotHours(slot);
+        openSlots.push(slot);
+      } catch (error) {
+        if (error.statusCode !== 409) throw error;
+      }
+    }
+
+    // Only list membership plans that are active AND have at least one available time slot
+    const availablePlans = plans.filter((plan) =>
+      openSlots.some(
+        (slot) =>
+          !slot.eligiblePlans?.length ||
+          slot.eligiblePlans.some((id) => String(id) === String(plan._id))
+      )
+    );
+
+    res.status(200).json({ success: true, count: availablePlans.length, data: availablePlans });
   } catch (error) {
     next(error);
   }
@@ -237,20 +260,33 @@ exports.submitSelection = async (req, res, next) => {
     if (!draft.healthDetails?.height || !draft.healthDetails?.weight) {
       throw makeError('Complete health and fitness details before selecting a plan.');
     }
-    const { planId, slotId, trainerId } = req.body;
-    if (!mongoose.isValidObjectId(planId) || !mongoose.isValidObjectId(slotId) ||
+    const { planId, planIds, slotId, trainerId } = req.body;
+    const rawPlanIds = Array.isArray(planIds) && planIds.length > 0
+      ? planIds
+      : (planId ? [planId] : []);
+    const uniquePlanIds = Array.from(new Set(rawPlanIds.map(String)));
+
+    if (!uniquePlanIds.length ||
+        uniquePlanIds.some((id) => !mongoose.isValidObjectId(id)) ||
+        !mongoose.isValidObjectId(slotId) ||
         (trainerId && !mongoose.isValidObjectId(trainerId))) {
       throw makeError('Provide valid membership plan, time slot, and trainer IDs.');
     }
-    const plan = await MembershipPlan.findOne({ _id: planId, status: 'active' });
-    if (!plan) throw makeError('Invalid or inactive membership plan');
+    const selectedPlans = await MembershipPlan.find({ _id: { $in: uniquePlanIds }, status: 'active' });
+    if (selectedPlans.length !== uniquePlanIds.length) {
+      throw makeError('One or more selected membership plans are invalid or inactive');
+    }
+    const plan = selectedPlans[0];
 
     const slot = await GymTimeSlot.findOne({
       _id: slotId,
       status: 'active',
-      $or: [{ eligiblePlans: { $size: 0 } }, { eligiblePlans: plan._id }],
+      $or: [
+        { eligiblePlans: { $size: 0 } },
+        { eligiblePlans: { $all: selectedPlans.map((p) => p._id) } },
+      ],
     });
-    if (!slot) throw makeError('Invalid time slot or the selected plan is not eligible');
+    if (!slot) throw makeError('Invalid time slot or selected plans are not eligible for this slot');
     if (slot.currentCapacity >= slot.maxCapacity) throw makeError('Time slot has reached maximum capacity');
 
     await validateSlotHours(slot);
@@ -260,12 +296,18 @@ exports.submitSelection = async (req, res, next) => {
       if (!trainer) throw makeError('Invalid or inactive trainer');
       await checkTrainer(trainerId, slot);
     }
-    draft.selection = { plan: plan._id, slot: slot._id, trainer: trainer?._id };
+    draft.selection = {
+      plan: plan._id,
+      plans: selectedPlans.map((p) => p._id),
+      slot: slot._id,
+      trainer: trainer?._id,
+    };
     await draft.save();
     res.status(200).json({
       success: true,
       data: {
         plan,
+        plans: selectedPlans,
         slot,
         trainer,
         paymentStatus: 'pending',
@@ -295,11 +337,20 @@ exports.completeRegistration = async (req, res, next) => {
     let result;
     try {
       await session.withTransaction(async () => {
-        const plan = await MembershipPlan.findOne({
-          _id: draft.selection.plan,
+        const requestedPlanIds = draft.selection.plans?.length
+          ? draft.selection.plans
+          : [draft.selection.plan];
+        const selectedPlans = await MembershipPlan.find({
+          _id: { $in: requestedPlanIds },
           status: 'active',
         }).session(session);
-        if (!plan) throw makeError('Selected membership plan is no longer available');
+        if (!selectedPlans.length || selectedPlans.length !== requestedPlanIds.length) {
+          throw makeError('Selected membership plan is no longer available');
+        }
+        const plan = selectedPlans[0];
+        const totalPackagePrice = Math.round(selectedPlans.reduce((sum, p) => sum + Number(p.price || 0), 0) * 100) / 100;
+        const maxPackageDuration = Math.max(...selectedPlans.map((p) => Number(p.duration || 1)));
+
         const fresh = await RegistrationDraft.findById(draft._id).session(session);
         if (fresh.status !== 'in_progress') throw makeError('Registration already submitted. Refresh its status.', 409);
         const selectedSlot = await GymTimeSlot.findOne({ _id: draft.selection.slot, status: 'active' }).session(session);
@@ -317,31 +368,36 @@ exports.completeRegistration = async (req, res, next) => {
           membershipStatus: 'none',
         }], { session });
         const startDate = new Date();
-        const endDate = addMonthsClamped(startDate, plan.duration);
+        const endDate = addMonthsClamped(startDate, maxPackageDuration);
+        const credits = initializeMembershipCredits(startDate, endDate);
         const [membership] = await MemberMembership.create([{
           member: member._id,
           membershipPlan: plan._id,
+          packagePlans: selectedPlans.map((p) => p._id),
           startDate,
           endDate,
+          ...credits,
           status: 'pending',
           paymentStatus: 'pending',
           action: 'new_membership',
           requestedSlot: draft.selection.slot,
           requestedTrainer: draft.selection.trainer,
-          totalAmount: plan.price,
+          totalAmount: totalPackagePrice,
           amountPaid: 0,
-          pendingAmount: plan.price,
+          pendingAmount: totalPackagePrice,
         }], { session });
         const transactionId = `TXN${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
         await Payment.create([{
           member: member._id,
           membership: membership._id,
           transactionId,
-          amount: plan.price,
+          amount: totalPackagePrice,
           paymentMethod: 'cash',
           paymentStatus: 'pending',
           action: 'new_membership',
-          notes: 'Registration awaiting authorized payment confirmation',
+          notes: selectedPlans.length > 1
+            ? `Multi-package registration (${selectedPlans.map((p) => p.name).join(' + ')})`
+            : 'Registration awaiting authorized payment confirmation',
         }], { session });
         await User.updateOne({ _id: draft.user }, { $set: { isActive: false } }, { session });
         draft.member = member._id;
@@ -367,7 +423,11 @@ exports.getRegistrationSummary = async (req, res, next) => {
   try {
     const draft = await getDraft(req);
     const user = await User.findById(draft.user).select('email');
-    const plan = draft.selection?.plan ? await MembershipPlan.findById(draft.selection.plan) : null;
+    const planIds = draft.selection?.plans?.length
+      ? draft.selection.plans
+      : (draft.selection?.plan ? [draft.selection.plan] : []);
+    const resolvedPlans = planIds.length ? await MembershipPlan.find({ _id: { $in: planIds } }) : [];
+    const plan = resolvedPlans[0] || null;
     const slot = draft.selection?.slot ? await GymTimeSlot.findById(draft.selection.slot) : null;
     const trainer = draft.selection?.trainer ? await TrainerProfile.findById(draft.selection.trainer) : null;
     res.status(200).json({
@@ -376,7 +436,7 @@ exports.getRegistrationSummary = async (req, res, next) => {
         email: user?.email,
         basicDetails: draft.basicDetails,
         healthDetails: draft.healthDetails,
-        selection: { plan, slot, trainer },
+        selection: { plan, plans: resolvedPlans, slot, trainer },
         status: draft.status,
         memberId: draft.member,
       },
@@ -398,6 +458,52 @@ exports.resumeRegistration = async (req, res, next) => {
     draft.tokenHash = tokenHash(rawToken); draft.lastActivityAt = new Date(); await draft.save();
     res.json({ success: true, data: { registrationToken: rawToken, status: draft.status } });
   } catch (error) { next(error); }
+};
+
+exports.reopenRegistration = async (req, res, next) => {
+  try {
+    const draft = await getDraft(req);
+    if (draft.status === 'completed') {
+      throw makeError('This membership is already activated and cannot be changed.', 409);
+    }
+    if (draft.status === 'in_progress') {
+      return res.status(200).json({ success: true, data: { status: 'in_progress' } });
+    }
+
+    if (draft.membership) {
+      const existingMembership = await MemberMembership.findById(draft.membership);
+      if (existingMembership && (existingMembership.paymentStatus === 'paid' || existingMembership.amountPaid > 0)) {
+        throw makeError('Payment has already been received for this membership.', 409);
+      }
+    }
+
+    const session = await User.startSession();
+    try {
+      await session.withTransaction(async () => {
+        if (draft.membership) {
+          await Payment.deleteMany({ membership: draft.membership, paymentStatus: 'pending' }).session(session);
+          await MemberMembership.deleteOne({ _id: draft.membership, amountPaid: 0 }).session(session);
+        }
+        if (draft.member) {
+          await MemberProfile.deleteOne({ _id: draft.member, registrationStatus: 'pending_payment' }).session(session);
+        }
+        draft.member = undefined;
+        draft.membership = undefined;
+        draft.status = 'in_progress';
+        await draft.save({ session });
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Registration reopened. You can now change your membership plan.',
+      data: { status: 'in_progress' },
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
 exports.uploadAvatar = async (req, res, next) => {

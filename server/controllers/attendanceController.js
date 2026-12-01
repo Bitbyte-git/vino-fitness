@@ -13,6 +13,7 @@ const config = require('../config/env');
 const { autoCloseExpiredAttendance } = require('../services/attendanceAutoCheckout');
 
 const { validateAttendanceAccess } = require('../services/attendanceAccess');
+const { consumeAttendanceDayCredit } = require('../utils/membershipCredits');
 
 // @desc    Get all attendance records
 // @route   GET /api/attendance
@@ -305,6 +306,7 @@ exports.manualCheckIn = async (req, res, next) => {
     let personName = '';
     let personCode = '';
     let slotAllocation = null;
+    let validatedMembership = null;
 
     if (trainerId) {
       trainer = await TrainerProfile.findById(trainerId);
@@ -340,6 +342,7 @@ exports.manualCheckIn = async (req, res, next) => {
       personCode = member.memberId;
       const validated = await validateAttendanceAccess(member);
       slotAllocation = validated.slotAllocation;
+      validatedMembership = validated.membership;
     } else {
       return res.status(400).json({ success: false, error: 'memberId, trainerId, or userId is required' });
     }
@@ -416,6 +419,17 @@ exports.manualCheckIn = async (req, res, next) => {
       slotAllocation: slotAllocation?._id,
     });
 
+    let membershipCredits = null;
+    if (personType === 'member' && validatedMembership) {
+      membershipCredits = await consumeAttendanceDayCredit(
+        MemberMembership,
+        MemberAttendance,
+        validatedMembership,
+        member._id,
+        now
+      );
+    }
+
     const todayRecords = await MemberAttendance.find({
       ...queryAttendance,
       attendanceDate: today,
@@ -431,6 +445,7 @@ exports.manualCheckIn = async (req, res, next) => {
       success: true,
       data: populatedAttendance || attendance,
       dailySpending,
+      membershipCredits,
     });
   } catch (error) {
     if (error.code && error.statusCode) {

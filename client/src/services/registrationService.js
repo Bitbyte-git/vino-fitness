@@ -29,6 +29,7 @@ export const registrationService = {
     }
     return response;
   },
+  reopen: () => api.post('/registration/reopen', {}, withRegistrationToken()),
   saveSelection: (data) => api.post('/registration/selection', data, withRegistrationToken()),
   getSummary: () => api.get('/registration/summary', withRegistrationToken()),
   complete: (data) => api.post('/registration/complete', data, withRegistrationToken()),

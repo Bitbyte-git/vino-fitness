@@ -478,7 +478,14 @@ function MemberOverview({ user, stats, onNavigate }) {
           <p>{membership
             ? `${new Date(membership.startDate).toLocaleDateString()} — ${new Date(membership.endDate).toLocaleDateString()}`
             : 'Contact reception to review membership options.'}</p>
-          <div><strong>{membership ? stats?.remainingDays ?? 0 : '—'}</strong><small>days remaining</small></div>
+          <div>
+            <strong>{membership ? stats?.remainingDays ?? 0 : '—'}</strong>
+            <small>
+              {membership && stats?.totalDays
+                ? `attendance days left (${stats?.usedDays ?? 0}/${stats.totalDays} used)`
+                : 'days remaining'}
+            </small>
+          </div>
         </article>
         <article className="today">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

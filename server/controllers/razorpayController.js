@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const config = require('../config/env');
 const MemberProfile = require('../models/MemberProfile');
 const MemberMembership = require('../models/MemberMembership');
+const MembershipPlan = require('../models/MembershipPlan');
 const RegistrationDraft = require('../models/RegistrationDraft');
 const GymTimeSlot = require('../models/GymTimeSlot');
 const { settlePayment } = require('./paymentController');
@@ -47,6 +48,8 @@ const authorizedMembership = async (req) => {
     if (!['admin', 'reception', 'member'].includes(req.user.role)) membership = null;
   }
   if (!membership) throw Object.assign(new Error('Membership unavailable'), { statusCode: 403 });
+  const activePlan = await MembershipPlan.findOne({ _id: membership.membershipPlan, status: 'active' });
+  if (!activePlan) throw Object.assign(new Error('Membership unavailable'), { statusCode: 403 });
   if (!['pending', 'active'].includes(membership.status) || membership.pendingAmount <= 0) throw failure('Membership has no payable balance');
   return membership;
 };

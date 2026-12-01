@@ -14,6 +14,7 @@ const engine = require('./identificationEngine');
 const { decodeBase64 } = require('./biometricValidation');
 const { decrypt } = require('./biometricCrypto');
 const { validateAttendanceAccess } = require('./attendanceAccess');
+const { consumeAttendanceDayCredit } = require('../utils/membershipCredits');
 const { gymDayBounds } = require('../utils/gymDate');
 const { getSessionName, getSessionEndTime, isSessionExpired, calculateAutoCheckout, formatDuration, calculateDailySpending } = require('../utils/gymSession');
 const { autoCloseExpiredAttendance } = require('./attendanceAutoCheckout');
@@ -487,6 +488,22 @@ async function record({ stationToken, verificationToken, eventId }, operator) {
             }
 
             [attendance] = await Attendance.create([createDoc], { session });
+            if (personType === 'member' && validatedMembership) {
+              const credits = await consumeAttendanceDayCredit(
+                MemberMembership,
+                Attendance,
+                validatedMembership,
+                member._id,
+                now,
+                session
+              );
+              if (credits && result.membership) {
+                result.membership.totalDays = credits.totalDays;
+                result.membership.usedDays = credits.usedDays;
+                result.membership.remainingDays = credits.remainingDays;
+                result.membership.holdExpiresAt = credits.holdExpiresAt;
+              }
+            }
             result.action = 'checkin';
             result.isSpecialHours = Boolean(isSpecialHours);
           }

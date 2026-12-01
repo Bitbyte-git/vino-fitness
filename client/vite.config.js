@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    dedupe: ['react', 'react-dom'],
+  },
   server: {
     port: 5173,
     headers: {
@@ -10,7 +13,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    include: ['react', 'react-dom', 'react-router-dom', 'axios', 'lucide-react', 'recharts'],
-    force: true,
+    include: ['react', 'react-dom', 'react-router-dom', 'axios', 'recharts'],
+    exclude: ['lucide-react'],
   },
 });

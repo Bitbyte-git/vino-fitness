@@ -10,11 +10,13 @@ const {
   submitSelection,
   completeRegistration,
   getRegistrationSummary,
+  reopenRegistration,
   uploadAvatar,
 } = require('../controllers/registrationController');
 
 router.post('/upload-avatar', upload.single('avatar'), uploadAvatar);
 router.post('/resume', require('../controllers/registrationController').resumeRegistration);
+router.post('/reopen', reopenRegistration);
 router.post('/basic-details', submitBasicDetails);
 router.post('/health-details', submitHealthDetails);
 router.get('/plans', getAvailablePlans);

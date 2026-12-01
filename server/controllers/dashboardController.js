@@ -9,6 +9,7 @@ const TrainerAvailability = require('../models/TrainerAvailability');
 const config = require('../config/env');
 const { gymDayBounds } = require('../utils/gymDate');
 const { calculateDailySpending } = require('../utils/gymSession');
+const { resolveMembershipCredits } = require('../utils/membershipCredits');
 
 // @desc    Get admin dashboard stats
 // @route   GET /api/dashboard/admin
@@ -309,12 +310,17 @@ exports.getMemberDashboard = async (req, res, next) => {
     const todaySpending = calculateDailySpending(todayAttendances);
     const todayAttendance = todayAttendances[todayAttendances.length - 1] || null;
 
-    // Calculate remaining days
+    // Calculate remaining attendance days (day-credit + hold window aware)
     let remainingDays = 0;
-    if (membership && membership.endDate) {
-      const endDate = new Date(membership.endDate);
-      const now = new Date();
-      remainingDays = Math.ceil((endDate - now) / (1000 * 60 * 60 * 24));
+    let totalDays = 0;
+    let usedDays = 0;
+    let holdExpiresAt = null;
+    if (membership) {
+      const credits = resolveMembershipCredits(membership);
+      remainingDays = credits.remainingDays;
+      totalDays = credits.totalDays;
+      usedDays = credits.usedDays;
+      holdExpiresAt = credits.holdExpiresAt;
     }
 
     res.status(200).json({
@@ -326,6 +332,9 @@ exports.getMemberDashboard = async (req, res, next) => {
         todayAttendances,
         todaySpending,
         remainingDays,
+        totalDays,
+        usedDays,
+        holdExpiresAt,
       },
     });
   } catch (error) {

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Brand } from '../components/Brand';
+import { LuxuryLoader, LuxuryToast } from '../components/LuxuryFeedback';
 import { hashPassword } from '../utils/crypto';
 import api from '../services/api';
 import { validateEmail, validateLoginPassword, validatePhone, validateOtp } from '../utils/validation';
@@ -31,7 +32,13 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState({ title: 'Signing In', subtitle: 'Verifying your studio credentials...' });
+  const [toast, setToast] = useState(null);
   const [error, setError] = useState('');
+
+  const showSuccess = (title, message) => {
+    setToast({ id: Date.now(), title, message });
+  };
   const demoEnabled = import.meta.env.VITE_DEMO_MODE !== 'false';
 
   // Forgot password & OTP verification states
@@ -79,23 +86,27 @@ export default function Login() {
 
   const signIn = async (credentials) => {
     setError('');
+    setLoadingMessage({ title: 'Signing In', subtitle: 'Authenticating your studio portal...' });
     setLoading(true);
 
     try {
       const hashedPassword = await hashPassword(credentials.password);
       const user = await login({ ...credentials, password: hashedPassword });
+      showSuccess('Welcome Back!', 'Signed in successfully. Opening your dashboard...');
 
-      if (user.role === 'admin') {
-        nav('/admin/dashboard');
-      } else if (user.role === 'reception') {
-        nav('/reception/dashboard');
-      } else if (user.role === 'kiosk') {
-        nav('/kiosk');
-      } else if (user.role === 'trainer') {
-        nav('/trainer/dashboard');
-      } else if (user.role === 'member') {
-        nav('/member/dashboard');
-      }
+      setTimeout(() => {
+        if (user.role === 'admin') {
+          nav('/admin/dashboard');
+        } else if (user.role === 'reception') {
+          nav('/reception/dashboard');
+        } else if (user.role === 'kiosk') {
+          nav('/kiosk');
+        } else if (user.role === 'trainer') {
+          nav('/trainer/dashboard');
+        } else if (user.role === 'member') {
+          nav('/member/dashboard');
+        }
+      }, 450);
     } catch (err) {
       setError(err.response?.data?.error || err.response?.data?.message || 'Login failed. Please check your credentials.');
     } finally {
@@ -139,6 +150,8 @@ export default function Login() {
       return;
     }
 
+    setLoadingMessage({ title: 'Sending OTP', subtitle: `Dispatching verification code to +91 ${cleanPhone}...` });
+    setLoadingMessage({ title: 'Verifying OTP', subtitle: 'Confirming your verification code...' });
     setForgotLoading(true);
     let otpCreated = '';
 
@@ -153,6 +166,7 @@ export default function Login() {
           ? `✓ OTP sent to your WhatsApp on +91 ${cleanPhone}. Please check your WhatsApp messages.`
           : `OTP generated for +91 ${cleanPhone}.`
         );
+        showSuccess('OTP Sent', `Verification code sent to +91 ${cleanPhone}.`);
       }
     } catch (err) {
       // 2. Client fallback direct WhatsApp API call with session token
@@ -186,6 +200,7 @@ export default function Login() {
       setGeneratedOtp(otpCreated);
       setForgotStep('otp');
       setForgotSuccess(`OTP dispatched to +91 ${cleanPhone}. Check your WhatsApp messages.`);
+      showSuccess('OTP Dispatched', `Check your WhatsApp on +91 ${cleanPhone}.`);
     } finally {
       setForgotLoading(false);
     }
@@ -205,6 +220,8 @@ export default function Login() {
       return;
     }
 
+    setLoadingMessage({ title: 'Sending OTP', subtitle: `Dispatching verification code to +91 ${cleanPhone}...` });
+    setLoadingMessage({ title: 'Verifying OTP', subtitle: 'Confirming your verification code...' });
     setForgotLoading(true);
     try {
       const res = await api.post('/auth/forgot-password/verify-otp', {
@@ -213,11 +230,13 @@ export default function Login() {
       });
       if (res.data?.success) {
         setIsVerified(true);
+        showSuccess('You Are Verified', 'Your mobile number has been verified.');
       }
     } catch (err) {
       // Fallback verification against local state
       if (generatedOtp && cleanOtp === generatedOtp.trim()) {
         setIsVerified(true);
+        showSuccess('You Are Verified', 'Your mobile number has been verified.');
       } else {
         setForgotError(err.response?.data?.error || 'Invalid OTP code. Please check and try again.');
       }
@@ -241,6 +260,12 @@ export default function Login() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#050705', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '30px 20px', position: 'relative' }}>
+      <LuxuryLoader
+        show={loading || forgotLoading}
+        title={loadingMessage.title}
+        subtitle={loadingMessage.subtitle}
+      />
+      <LuxuryToast toast={toast} onClose={() => setToast(null)} />
       {/* Ambient Apple Glow */}
       <div className="luxury-ambient-glow" style={{ top: '20%' }} />
 

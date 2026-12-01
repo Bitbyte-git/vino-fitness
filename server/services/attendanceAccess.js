@@ -4,17 +4,31 @@ const MemberSlotAllocation = require('../models/MemberSlotAllocation');
 const GymOperatingHours = require('../models/GymOperatingHours');
 const SystemSetting = require('../models/SystemSetting');
 const { clockAt } = require('../utils/schedule');
+const { getGymDateKey, resolveMembershipCredits } = require('../utils/membershipCredits');
 const displayTime = value => new Date(`2000-01-01T${value}:00`).toLocaleTimeString('en-US', {
   hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC',
 });
 const displaySlot = slot => `daily, ${displayTime(slot.startTime)} to ${displayTime(slot.endTime)}`;
 
-const getCurrentMembership = async (memberId, now = new Date(), session = null) => MemberMembership.findOne({
-  member: memberId,
-  status: 'active',
-  startDate: { $lte: now },
-  endDate: { $gte: now },
-}).populate('membershipPlan', 'name price duration').sort({ endDate: -1 }).session(session);
+const isMembershipEligibleToday = (m, now, todayKey) => {
+  if (!m || m.status === 'cancelled' || new Date(m.startDate) > now) return false;
+  const { remainingDays, holdExpiresAt } = resolveMembershipCredits(m);
+  if (holdExpiresAt && now > holdExpiresAt) return false;
+  if (remainingDays > 0) return true;
+  if (m.lastAttendanceCreditDate === todayKey) return true;
+  return false;
+};
+
+const getCurrentMembership = async (memberId, now = new Date(), session = null) => {
+  const todayKey = getGymDateKey(now);
+  const candidates = await MemberMembership.find({
+    member: memberId,
+    status: 'active',
+    startDate: { $lte: now },
+  }).populate('membershipPlan', 'name price duration').sort({ endDate: -1, createdAt: -1 }).session(session);
+
+  return candidates.find((m) => isMembershipEligibleToday(m, now, todayKey)) || null;
+};
 
 const validateAttendanceAccess = async (member, now = new Date(), session = null) => {
   // Query member's latest membership with plan details for rich biometric error reporting
@@ -31,11 +45,16 @@ const validateAttendanceAccess = async (member, now = new Date(), session = null
     avatarInitials: member.avatarInitials || member.fullName?.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'VF',
   };
 
+  const latestCredits = resolveMembershipCredits(latestMembership);
   const membershipInfo = latestMembership ? {
     planName: latestMembership.membershipPlan?.name || 'Membership Plan',
     startDate: latestMembership.startDate,
     endDate: latestMembership.endDate,
     status: latestMembership.status,
+    totalDays: latestCredits.totalDays,
+    usedDays: latestCredits.usedDays,
+    remainingDays: latestCredits.remainingDays,
+    holdExpiresAt: latestCredits.holdExpiresAt,
   } : null;
 
   // 1. Explicit account suspension check
@@ -49,16 +68,21 @@ const validateAttendanceAccess = async (member, now = new Date(), session = null
     throw error;
   }
 
-  // 2. Check for current valid membership (the source of truth for gym access)
+  // 2. Check for current valid membership (day-credit + hold window aware)
+  const todayKey = getGymDateKey(now);
   let membership = await getCurrentMembership(member._id, now, session);
   if (!membership) {
-    // Check if there is any membership whose dates are valid today
-    membership = await MemberMembership.findOne({
+    // Check if there is any paid/non-cancelled membership with remaining held days within the hold window
+    const fallbackCandidates = await MemberMembership.find({
       member: member._id,
       startDate: { $lte: now },
-      endDate: { $gte: now },
       status: { $ne: 'cancelled' },
-    }).populate('membershipPlan', 'name price duration').sort({ endDate: -1 }).session(session);
+    }).populate('membershipPlan', 'name price duration').sort({ endDate: -1, createdAt: -1 }).session(session);
+
+    membership = fallbackCandidates.find((m) => {
+      if (m.paymentStatus !== 'paid' && !['active', 'frozen'].includes(m.status)) return false;
+      return isMembershipEligibleToday(m, now, todayKey);
+    }) || null;
 
     if (membership) {
       if (membership.status === 'frozen') {
@@ -137,9 +161,34 @@ const validateAttendanceAccess = async (member, now = new Date(), session = null
         throw error;
       }
 
-      if (latestMembership.status === 'expired' || new Date(latestMembership.endDate) < now) {
-        const endDateStr = latestMembership?.endDate ? new Date(latestMembership.endDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
-        const errorMsg = endDateStr ? `Membership expired on ${endDateStr}. Please renew your plan.` : 'Your gym membership has expired. Please renew your plan.';
+      if (latestCredits.remainingDays <= 0 && latestMembership.lastAttendanceCreditDate !== todayKey) {
+        if (latestMembership.status === 'active') {
+          await MemberMembership.updateOne(
+            { _id: latestMembership._id },
+            { $set: { status: 'expired' } },
+            session ? { session } : {}
+          );
+        }
+        const error = new Error(`All ${latestCredits.totalDays} attendance days in your plan have been used. Please renew your plan.`);
+        error.statusCode = 403;
+        error.code = 'MEMBERSHIP_INELIGIBLE';
+        error.isExpired = true;
+        error.member = memberInfo;
+        error.membership = membershipInfo;
+        throw error;
+      }
+
+      if (latestMembership.status === 'expired' || (latestCredits.holdExpiresAt && now > latestCredits.holdExpiresAt)) {
+        if (latestMembership.status === 'active') {
+          await MemberMembership.updateOne(
+            { _id: latestMembership._id },
+            { $set: { status: 'expired' } },
+            session ? { session } : {}
+          );
+        }
+        const holdEnd = latestCredits.holdExpiresAt || latestMembership.endDate;
+        const endDateStr = holdEnd ? new Date(holdEnd).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+        const errorMsg = endDateStr ? `Membership validity expired on ${endDateStr}. Please renew your plan.` : 'Your gym membership has expired. Please renew your plan.';
         const error = new Error(errorMsg);
         error.statusCode = 403;
         error.code = 'MEMBERSHIP_INELIGIBLE';

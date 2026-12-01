@@ -8,6 +8,7 @@ const GymTimeSlot = require('../models/GymTimeSlot');
 const TrainerProfile = require('../models/TrainerProfile');
 const TrainerAvailability = require('../models/TrainerAvailability');
 const { addMonthsClamped } = require('../utils/date');
+const { initializeMembershipCredits } = require('../utils/membershipCredits');
 
 // @desc    Get all memberships
 // @route   GET /api/memberships
@@ -154,6 +155,7 @@ exports.createMembership = async (req, res, next) => {
 
     const startDate = new Date();
     const endDate = addMonthsClamped(startDate, plan.duration);
+    const credits = initializeMembershipCredits(startDate, endDate);
 
     // Create membership
     const membership = await MemberMembership.create({
@@ -161,6 +163,7 @@ exports.createMembership = async (req, res, next) => {
       membershipPlan: planId,
       startDate,
       endDate,
+      ...credits,
       status: 'pending',
       paymentStatus: 'pending',
       totalAmount: plan.price,
@@ -235,6 +238,7 @@ exports.renewMembership = async (req, res, next) => {
       ? new Date(existingMembership.endDate)
       : new Date();
     const endDate = addMonthsClamped(startDate, plan.duration);
+    const credits = initializeMembershipCredits(startDate, endDate);
 
     // Create new membership
     const newMembership = await MemberMembership.create({
@@ -242,6 +246,7 @@ exports.renewMembership = async (req, res, next) => {
       membershipPlan: planId,
       startDate,
       endDate,
+      ...credits,
       status: 'pending',
       paymentStatus: 'pending',
       totalAmount: plan.price,
@@ -329,11 +334,14 @@ exports.changeMembership = async (req, res, next) => {
     if (amount <= 0) {
       return res.status(400).json({ success: false, error: 'The selected plan does not produce a payable upgrade balance' });
     }
+    const changeStart = new Date();
+    const changeCredits = initializeMembershipCredits(changeStart, existingMembership.endDate);
     const changedMembership = await MemberMembership.create({
       member: existingMembership.member,
       membershipPlan: planId,
-      startDate: new Date(),
+      startDate: changeStart,
       endDate: existingMembership.endDate,
+      ...changeCredits,
       status: 'pending',
       paymentStatus: 'pending',
       amountPaid: 0,

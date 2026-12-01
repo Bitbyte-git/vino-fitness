@@ -17,6 +17,7 @@ export function lazyRetry(componentImport, key = '') {
       const isDynamicImportError =
         error?.message?.includes('Failed to fetch dynamically imported module') ||
         error?.message?.includes('error loading dynamically imported module') ||
+        error?.message?.includes('does not provide an export named') ||
         error?.message?.includes('Loading chunk') ||
         error?.message?.includes('Unexpected token') ||
         error?.name === 'ChunkLoadError';

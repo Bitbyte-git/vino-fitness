@@ -43,6 +43,7 @@ const registrationDraftSchema = new mongoose.Schema({
   },
   selection: {
     plan: { type: mongoose.Schema.Types.ObjectId, ref: 'MembershipPlan' },
+    plans: [{ type: mongoose.Schema.Types.ObjectId, ref: 'MembershipPlan' }],
     slot: { type: mongoose.Schema.Types.ObjectId, ref: 'GymTimeSlot' },
     trainer: { type: mongoose.Schema.Types.ObjectId, ref: 'TrainerProfile' },
   },

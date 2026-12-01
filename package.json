@@ -6,7 +6,7 @@
     "start": "node server/index.js",
     "dev": "concurrently \"npm run server:dev\" \"npm run client\"",
     "server": "node server/index.js",
-    "client": "vite client --force",
+    "client": "vite client",
     "build": "vite build client",
     "preview": "vite preview client",
     "seed": "node server/seed.js",

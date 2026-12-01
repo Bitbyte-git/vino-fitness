@@ -18,6 +18,7 @@ const SystemSetting = require('../models/SystemSetting');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { addMonthsClamped } = require('../utils/date');
+const { initializeMembershipCredits } = require('../utils/membershipCredits');
 const config = require('../config/env');
 const { sendPaymentReceiptWhatsApp } = require('../utils/whatsappReceipt');
 const { generateReceiptPdfBuffer } = require('../utils/pdfReceiptGenerator');
@@ -278,7 +279,14 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
           membership.status = 'active';
           if (membership.action === 'new_membership') {
             membership.startDate = new Date();
-            membership.endDate = addMonthsClamped(membership.startDate, plan.duration);
+            let effectiveDuration = plan.duration;
+            if (membership.packagePlans?.length > 1) {
+              const pkgPlans = await MembershipPlan.find({ _id: { $in: membership.packagePlans } }).session(session);
+              if (pkgPlans.length) {
+                effectiveDuration = Math.max(...pkgPlans.map((p) => Number(p.duration || 1)));
+              }
+            }
+            membership.endDate = addMonthsClamped(membership.startDate, effectiveDuration);
           } else if (membership.action === 'renewal') {
             const current = await MemberMembership.findOne({
               member: member._id,
@@ -290,6 +298,11 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
               : new Date();
             membership.endDate = addMonthsClamped(membership.startDate, plan.duration);
           }
+          const credits = initializeMembershipCredits(membership.startDate, membership.endDate);
+          membership.totalDays = credits.totalDays;
+          membership.usedDays = 0;
+          membership.remainingDays = credits.remainingDays;
+          membership.holdExpiresAt = credits.holdExpiresAt;
         }
         if (fullyPaid) {
           const requestedSlot = membership.requestedSlot ||
