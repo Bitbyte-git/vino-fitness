@@ -1747,37 +1747,6 @@ export default function Operations({ section, user, query = '' }) {
               </label>
             </div>
 
-            <div className="attendance-date-presets">
-              <button
-                type="button"
-                className={`preset-chip ${datePreset === 'today' ? 'active' : ''}`}
-                onClick={() => applyDatePreset('today')}
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                className={`preset-chip ${datePreset === 'yesterday' ? 'active' : ''}`}
-                onClick={() => applyDatePreset('yesterday')}
-              >
-                Yesterday
-              </button>
-              <button
-                type="button"
-                className={`preset-chip ${datePreset === '7days' ? 'active' : ''}`}
-                onClick={() => applyDatePreset('7days')}
-              >
-                7 Days
-              </button>
-              <button
-                type="button"
-                className={`preset-chip ${datePreset === 'month' ? 'active' : ''}`}
-                onClick={() => applyDatePreset('month')}
-              >
-                Month
-              </button>
-            </div>
-
             <div className="attendance-select-filters">
               <select
                 aria-label="Filter by session"
@@ -1819,9 +1788,41 @@ export default function Operations({ section, user, query = '' }) {
         </div>
 
         <div className="attendance-toolbar-bottom">
-          <span className="filter-results-badge">
-            Showing <b>{visible.length}</b> {pagination?.total ? `of ${pagination.total}` : 'records'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <div className="attendance-date-presets">
+              <button
+                type="button"
+                className={`preset-chip ${datePreset === 'today' ? 'active' : ''}`}
+                onClick={() => applyDatePreset('today')}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                className={`preset-chip ${datePreset === 'yesterday' ? 'active' : ''}`}
+                onClick={() => applyDatePreset('yesterday')}
+              >
+                Yesterday
+              </button>
+              <button
+                type="button"
+                className={`preset-chip ${datePreset === '7days' ? 'active' : ''}`}
+                onClick={() => applyDatePreset('7days')}
+              >
+                7 Days
+              </button>
+              <button
+                type="button"
+                className={`preset-chip ${datePreset === 'month' ? 'active' : ''}`}
+                onClick={() => applyDatePreset('month')}
+              >
+                Month
+              </button>
+            </div>
+            <span className="filter-results-badge">
+              Showing <b>{visible.length}</b> {pagination?.total ? `of ${pagination.total}` : 'records'}
+            </span>
+          </div>
           {staff && (
             <div className="attendance-toolbar-right">
               <button
