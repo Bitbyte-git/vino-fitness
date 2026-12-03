@@ -261,10 +261,10 @@
 
 .workspace header {
   padding: 24px 36px 18px !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
-  background: rgba(8, 11, 9, 0.75) !important;
-  backdrop-filter: blur(24px) !important;
-  -webkit-backdrop-filter: blur(24px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #050605 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   position: sticky !important;
   top: 0 !important;
   z-index: 30 !important;
@@ -1967,12 +1967,50 @@ button.outline-btn:hover {
 .attendance-member-cell {
   display: flex !important;
   align-items: center !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
   gap: 12px !important;
+  text-align: left !important;
 }
 
-.attendance-avatar {
+.attendance-member-meta {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  text-align: left !important;
+}
+
+.attendance-person-name,
+.attendance-member-cell .trainer-name {
+  color: #f5f5f7 !important;
+  font-size: 0.88rem !important;
+  font-weight: 700 !important;
+  text-align: left !important;
+  display: inline-block !important;
+  white-space: nowrap !important;
+}
+
+.attendance-member-subtags {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 3px !important;
+}
+
+.attendance-member-subtags .member-id-capsule,
+.attendance-member-subtags .attendee-role-badge {
+  margin: 0 !important;
+}
+
+.attendance-avatar,
+.attendance-avatar.trainer-avatar,
+.attendance-avatar.staff-avatar {
   width: 38px !important;
   height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
   border-radius: 12px !important;
   background: rgba(255, 255, 255, 0.05) !important;
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
@@ -1984,6 +2022,7 @@ button.outline-btn:hover {
   font-size: 0.85rem !important;
   flex-shrink: 0 !important;
   overflow: hidden !important;
+  margin: 0 !important;
 }
 
 .attendance-avatar img {
