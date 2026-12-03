@@ -125,7 +125,7 @@ export default function AttendanceVerification({ standalone = true }) {
           });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     const unpack = (request) => request.then((r) => r.data.data);
     const transport = {
@@ -298,10 +298,10 @@ export default function AttendanceVerification({ standalone = true }) {
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      containerRef.current?.requestFullscreen?.().catch(() => {});
+      containerRef.current?.requestFullscreen?.().catch(() => { });
       setIsFullscreen(true);
     } else {
-      document.exitFullscreen?.().catch(() => {});
+      document.exitFullscreen?.().catch(() => { });
       setIsFullscreen(false);
     }
   };
@@ -426,17 +426,16 @@ export default function AttendanceVerification({ standalone = true }) {
         <div className="verification-scanner-stage">
           {/* Circular Interactive Scanner Target */}
           <div
-            className={`scanner-target-ring ${
-              showVerifiedAvatar
-                ? 'verified-avatar-active'
-                : isCapturing
+            className={`scanner-target-ring ${showVerifiedAvatar
+              ? 'verified-avatar-active'
+              : isCapturing
                 ? 'active-capturing'
                 : isIdentifying
-                ? 'identifying'
-                : pausedState
-                ? 'paused'
-                : 'waiting'
-            }`}
+                  ? 'identifying'
+                  : pausedState
+                    ? 'paused'
+                    : 'waiting'
+              }`}
           >
             <div className="scanner-halo-ring outer-halo" />
             <div className="scanner-halo-ring inner-halo" />
@@ -481,32 +480,32 @@ export default function AttendanceVerification({ standalone = true }) {
               {pausedState
                 ? 'SCANNER PAUSED'
                 : state.device
-                ? `${state.device.model || 'MFS500'} READY`
-                : 'CHECKING BIOMETRIC SENSOR'}
+                  ? `${state.device.model || 'MFS500'} READY`
+                  : 'CHECKING BIOMETRIC SENSOR'}
             </span>
 
             <h2 className="verification-main-heading">
               {pausedState
                 ? 'Scanner is paused'
                 : isCapturing
-                ? 'Please place your fingerprint'
-                : isIdentifying
-                ? 'Verifying your identity…'
-                : state.phase === 'initializing'
-                ? 'Initializing scanner…'
-                : 'Please place your fingerprint'}
+                  ? 'Please place your fingerprint'
+                  : isIdentifying
+                    ? 'Verifying your identity…'
+                    : state.phase === 'initializing'
+                      ? 'Initializing scanner…'
+                      : 'Please place your fingerprint'}
             </h2>
 
             <p className="verification-sub-instruction">
               {pausedState
                 ? 'Click "Resume" to enable automatic member attendance.'
                 : isCapturing && state.message
-                ? state.message
-                : isCapturing
-                ? 'Touch and hold your registered finger firmly on the sensor.'
-                : isIdentifying
-                ? 'Matching record with studio database. Please keep steady.'
-                : state.message || (lastPunch ? `Checked ${lastPunch.action?.toLowerCase().includes('out') ? 'out' : 'in'} (${lastPunch.session})` : 'Place your enrolled finger on the sensor to mark attendance.')}
+                  ? state.message
+                  : isCapturing
+                    ? 'Touch and hold your registered finger firmly on the sensor.'
+                    : isIdentifying
+                      ? 'Matching record with studio database. Please keep steady.'
+                      : state.message || (lastPunch ? `Checked ${lastPunch.action?.toLowerCase().includes('out') ? 'out' : 'in'} (${lastPunch.session})` : 'Place your enrolled finger on the sensor to mark attendance.')}
             </p>
           </div>
 

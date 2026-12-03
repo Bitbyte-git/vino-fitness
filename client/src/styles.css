@@ -10076,9 +10076,12 @@ input[type="checkbox"] {
   max-width: 20px !important;
   max-height: 20px !important;
   border: 1.5px solid #363e32 !important;
-  border-radius: 6px !important;
+  border-radius: 5px !important;
   background-color: #111511 !important;
   background-image: none !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: 13px 13px !important;
   cursor: pointer !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -10093,14 +10096,8 @@ input[type="checkbox"] {
 }
 
 input[type="checkbox"]::after {
-  content: "";
-  width: 5px;
-  height: 10px;
-  border: solid #0b0e09;
-  border-width: 0 2.5px 2.5px 0;
-  transform: rotate(45deg) scale(0);
-  margin-top: -2px;
-  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  content: none !important;
+  display: none !important;
 }
 
 input[type="checkbox"]:hover {
@@ -10117,11 +10114,13 @@ input[type="checkbox"]:focus-visible {
 input[type="checkbox"]:checked {
   background-color: #c9ff18 !important;
   border-color: #c9ff18 !important;
-  box-shadow: 0 0 12px rgba(201, 255, 24, 0.3) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.2L6.6 11.3L12.8 4.8' stroke='%230b0e09' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  box-shadow: 0 0 10px rgba(201, 255, 24, 0.25) !important;
 }
 
 input[type="checkbox"]:checked::after {
-  transform: rotate(45deg) scale(1);
+  content: none !important;
+  display: none !important;
 }
 
 /* Health Consent Card in Register */
