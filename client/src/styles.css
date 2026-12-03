@@ -16239,6 +16239,7 @@ svg.icon-danger {
 }
 
 @media (max-width: 860px) {
+
   .registration-page .plans-grid,
   .registration-page .slots-grid,
   .registration-page .trainers-grid {
@@ -16293,7 +16294,7 @@ svg.icon-danger {
   text-shadow: 0 4px 24px rgba(0, 0, 0, 0.75);
 }
 
-.registration-page .reg-art-body > p:not(.eyebrow) {
+.registration-page .reg-art-body>p:not(.eyebrow) {
   font-size: 13.5px !important;
   line-height: 1.55 !important;
   color: #cdd2c8 !important;
@@ -16741,31 +16742,61 @@ svg.icon-danger {
 }
 
 @keyframes luxSpin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes luxSpinReverse {
-  to { transform: rotate(-360deg); }
+  to {
+    transform: rotate(-360deg);
+  }
 }
 
 @keyframes luxPulse {
-  0%, 100% { transform: scale(1); opacity: 0.9; }
-  50% { transform: scale(1.08); opacity: 1; }
+
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
 }
 
 @keyframes luxFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes luxToastIn {
-  from { opacity: 0; transform: translate3d(24px, -10px, 0) scale(0.96); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translate3d(24px, -10px, 0) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
 }
 
 @keyframes luxToastProgress {
-  from { transform: scaleX(1); }
-  to { transform: scaleX(0); }
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
 }
 
 /* ═══ Program-Grouped Membership Plan Sections & Filters ═══ */
@@ -16997,8 +17028,8 @@ svg.icon-danger {
   bottom: calc(100% + 6px) !important;
 }
 
-.action-dropdown-menu > button,
-.action-dropdown-menu > .outline-btn {
+.action-dropdown-menu>button,
+.action-dropdown-menu>.outline-btn {
   width: 100% !important;
   justify-content: flex-start !important;
   text-align: left !important;
@@ -17013,16 +17044,16 @@ svg.icon-danger {
   box-shadow: none !important;
 }
 
-.action-dropdown-menu > button:hover,
-.action-dropdown-menu > .outline-btn:hover {
+.action-dropdown-menu>button:hover,
+.action-dropdown-menu>.outline-btn:hover {
   background: rgba(255, 255, 255, 0.07) !important;
 }
 
-.action-dropdown-menu > .btn-warning:hover {
+.action-dropdown-menu>.btn-warning:hover {
   background: rgba(245, 158, 11, 0.12) !important;
 }
 
-.action-dropdown-menu > .btn-destructive:hover {
+.action-dropdown-menu>.btn-destructive:hover {
   background: rgba(239, 68, 68, 0.12) !important;
 }
 
@@ -17040,8 +17071,8 @@ svg.icon-danger {
   gap: 2px;
 }
 
-.luxury-action-menu > button,
-.luxury-action-menu > .outline-btn {
+.luxury-action-menu>button,
+.luxury-action-menu>.outline-btn {
   width: 100% !important;
   display: flex !important;
   align-items: center !important;
@@ -17060,25 +17091,25 @@ svg.icon-danger {
   transition: background 0.15s ease, color 0.15s ease;
 }
 
-.luxury-action-menu > button:hover,
-.luxury-action-menu > .outline-btn:hover {
+.luxury-action-menu>button:hover,
+.luxury-action-menu>.outline-btn:hover {
   background: rgba(255, 255, 255, 0.07);
   color: #f7f8f4;
 }
 
-.luxury-action-menu > .btn-warning {
+.luxury-action-menu>.btn-warning {
   color: #fbbf24;
 }
 
-.luxury-action-menu > .btn-warning:hover {
+.luxury-action-menu>.btn-warning:hover {
   background: rgba(245, 158, 11, 0.12);
 }
 
-.luxury-action-menu > .btn-destructive {
+.luxury-action-menu>.btn-destructive {
   color: #f87171;
 }
 
-.luxury-action-menu > .btn-destructive:hover {
+.luxury-action-menu>.btn-destructive:hover {
   background: rgba(239, 68, 68, 0.12);
 }
 
@@ -17272,10 +17303,10 @@ svg.icon-danger {
   gap: 8px;
 }
 
-.table-card td .member-cell > div,
-.admin-table td .member-cell > div,
-.table-card td .person-cell > div,
-.admin-table td .person-cell > div {
+.table-card td .member-cell>div,
+.admin-table td .member-cell>div,
+.table-card td .person-cell>div,
+.admin-table td .person-cell>div {
   text-align: center !important;
 }
 

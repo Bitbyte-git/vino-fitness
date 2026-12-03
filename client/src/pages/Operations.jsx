@@ -368,7 +368,12 @@ export default function Operations({ section, user, query = '' }) {
   const applyDatePreset = (preset) => {
     setDatePreset(preset);
     const today = new Date();
-    const formatDate = d => d.toISOString().slice(0, 10);
+    const formatDate = d => {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
 
     if (preset === 'today') {
       const d = formatDate(today);
