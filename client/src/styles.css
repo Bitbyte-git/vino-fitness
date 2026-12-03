@@ -17323,13 +17323,7 @@ svg.icon-danger {
 .table-card td .row-actions,
 .admin-table td .row-actions,
 .table-card td .action-dropdown,
-.admin-table td .action-dropdown,
-.table-card td .member-cell,
-.admin-table td .member-cell,
-.table-card td .person-cell,
-.admin-table td .person-cell,
-.table-card td .attendee-cell,
-.admin-table td .attendee-cell {
+.admin-table td .action-dropdown {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -17340,11 +17334,38 @@ svg.icon-danger {
   gap: 8px;
 }
 
+.table-card td .member-cell,
+.admin-table td .member-cell,
+.table-card td .person-cell,
+.admin-table td .person-cell,
+.table-card td .attendee-cell,
+.admin-table td .attendee-cell {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  margin: 0 !important;
+  text-align: left !important;
+  width: 100% !important;
+  max-width: 100%;
+  gap: 10px;
+}
+
 .table-card td .member-cell>div,
 .admin-table td .member-cell>div,
 .table-card td .person-cell>div,
-.admin-table td .person-cell>div {
-  text-align: center !important;
+.admin-table td .person-cell>div,
+.table-card td .attendee-cell>div,
+.admin-table td .attendee-cell>div {
+  text-align: left !important;
+}
+
+.table-card td .attendee-cell .attendee-role-badge,
+.admin-table td .attendee-cell .attendee-role-badge,
+.table-card td .member-cell .member-id-capsule,
+.admin-table td .member-cell .member-id-capsule,
+.table-card td .person-cell .member-id-capsule,
+.admin-table td .person-cell .member-id-capsule {
+  margin: 2px 0 0 0 !important;
 }
 
 .table-card td .luxury-spec-pill,
