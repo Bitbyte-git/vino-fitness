@@ -8517,7 +8517,11 @@ tbody tr.selected td {
 }
 
 .workspace header h1 {
-  font-size: 32px
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-weight: 800;
+  font-size: 26px;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
 }
 
 .workspace header .eyebrow {
