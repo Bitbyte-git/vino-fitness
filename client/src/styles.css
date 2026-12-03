@@ -17325,8 +17325,6 @@ svg.icon-danger {
 .admin-table td .payment-paid-capsule,
 .table-card td .receipt-capsule,
 .admin-table td .receipt-capsule,
-.table-card td .clean-date-cell,
-.admin-table td .clean-date-cell,
 .table-card td .terminal-device-pill,
 .admin-table td .terminal-device-pill {
   white-space: normal !important;
@@ -17335,6 +17333,34 @@ svg.icon-danger {
   text-align: center !important;
   max-width: 100%;
   line-height: 1.3 !important;
+}
+
+.table-card td .attendance-clock-cell,
+.admin-table td .attendance-clock-cell {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  margin: 0 auto !important;
+}
+
+.table-card td .attendance-clock-cell .clock-digits,
+.admin-table td .attendance-clock-cell .clock-digits,
+.table-card td .attendance-clock-cell .clock-calendar,
+.admin-table td .attendance-clock-cell .clock-calendar,
+.table-card td .clean-date-cell,
+.admin-table td .clean-date-cell,
+.table-card th.col-createdAt,
+.admin-table th.col-createdAt,
+.table-card th.col-assignedAt,
+.admin-table th.col-assignedAt,
+.table-card th.col-timestamp,
+.admin-table th.col-timestamp,
+.table-card th.col-updatedAt,
+.admin-table th.col-updatedAt {
+  white-space: nowrap !important;
+  text-align: center !important;
 }
 
 .table-card td .status,

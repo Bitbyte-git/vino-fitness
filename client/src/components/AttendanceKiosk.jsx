@@ -280,6 +280,15 @@ export default function AttendanceKiosk({ user, onRecorded }) {
 
       <article className="kiosk-kpi-card session">
         <div className="kpi-icon-wrap"><Clock size={22} /></div>
+        <div>
+          <span className="kpi-label">OPERATING SESSION</span>
+          <div className="kpi-value-row">
+            <strong style={{ fontSize: '18px' }}>
+              {new Date().getHours() < 12 ? 'Morning Session' : new Date().getHours() < 16 ? 'Afternoon Session' : 'Evening Session'}
+            </strong>
+          </div>
+          <small>{new Date().getHours() < 12 ? '5:00 AM – 10:00 AM' : new Date().getHours() < 17 ? '10:00 AM – 5:00 PM (Break)' : '5:00 PM – 9:00 PM'}</small>
+        </div>
       </article>
 
       <article className="kiosk-kpi-card hardware">
