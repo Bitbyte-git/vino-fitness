@@ -14391,7 +14391,7 @@ svg.icon-danger {
   white-space: normal !important;
   overflow: visible !important;
   text-overflow: clip !important;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: normal !important;
   word-break: normal !important;
   line-height: 1.4 !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
@@ -17250,12 +17250,19 @@ svg.icon-danger {
   white-space: normal !important;
   overflow: visible !important;
   text-overflow: clip !important;
-  overflow-wrap: break-word;
-  word-break: break-word;
-  line-height: 1.4;
-  overflow-wrap: anywhere !important;
+  overflow-wrap: normal !important;
   word-break: normal !important;
   line-height: 1.4 !important;
+}
+
+.table-card table td.col-transactionId,
+.table-card table td.col-email,
+.table-card table td.col-receiptNumber,
+.admin-table td.col-transactionId,
+.admin-table td.col-email,
+.admin-table td.col-receiptNumber {
+  overflow-wrap: anywhere !important;
+  max-width: 190px;
 }
 
 .table-card table td,
@@ -17312,30 +17319,44 @@ svg.icon-danger {
 
 .table-card td .luxury-spec-pill,
 .admin-table td .luxury-spec-pill,
-.table-card td .status,
-.admin-table td .status,
-.table-card td .member-id-capsule,
-.admin-table td .member-id-capsule,
 .table-card td .payment-due-capsule,
 .admin-table td .payment-due-capsule,
 .table-card td .payment-paid-capsule,
 .admin-table td .payment-paid-capsule,
-.table-card td .payment-method-pill,
-.admin-table td .payment-method-pill,
-.table-card td .whatsapp-status-badge,
-.admin-table td .whatsapp-status-badge,
 .table-card td .receipt-capsule,
 .admin-table td .receipt-capsule,
-.table-card td .luxury-role-badge,
-.admin-table td .luxury-role-badge,
-.table-card td .luxury-audit-badge,
-.admin-table td .luxury-audit-badge,
 .table-card td .clean-date-cell,
 .admin-table td .clean-date-cell,
 .table-card td .terminal-device-pill,
 .admin-table td .terminal-device-pill {
   white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
   text-align: center !important;
   max-width: 100%;
   line-height: 1.3 !important;
+}
+
+.table-card td .status,
+.admin-table td .status,
+.table-card td .member-id-capsule,
+.admin-table td .member-id-capsule,
+.table-card td .payment-method-pill,
+.admin-table td .payment-method-pill,
+.table-card td .whatsapp-status-badge,
+.admin-table td .whatsapp-status-badge,
+.table-card td .luxury-role-badge,
+.admin-table td .luxury-role-badge,
+.table-card td .luxury-audit-badge,
+.admin-table td .luxury-audit-badge,
+.table-card td .luxury-session-pill,
+.admin-table td .luxury-session-pill,
+.table-card td .session-badge,
+.admin-table td .session-badge,
+.table-card td .studio-status-pill,
+.admin-table td .studio-status-pill,
+.table-card td .attendee-role-badge,
+.admin-table td .attendee-role-badge {
+  white-space: nowrap !important;
+  text-align: center !important;
 }
