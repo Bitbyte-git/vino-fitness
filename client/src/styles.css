@@ -14363,6 +14363,7 @@ svg.icon-danger {
   width: 100% !important;
   min-width: 100% !important;
   max-width: 100% !important;
+  table-layout: fixed !important;
   table-layout: auto !important;
   border-collapse: separate !important;
   border-spacing: 0 !important;
@@ -14379,6 +14380,9 @@ svg.icon-danger {
   padding: 13px 10px !important;
   font-size: 12.5px !important;
   color: var(--white) !important;
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: center !important;
   white-space: normal !important;
   overflow: visible !important;
@@ -14416,6 +14420,9 @@ svg.icon-danger {
 .admin-table-card:not(.reception-table-card) td:first-child,
 .admin-table th:first-child,
 .admin-table td:first-child {
+  text-align: left !important;
+  padding-left: 20px !important;
+  padding-right: 10px !important;
   text-align: center !important;
   padding-left: 12px !important;
   padding-right: 12px !important;
@@ -14445,6 +14452,7 @@ svg.icon-danger {
   align-items: center !important;
   justify-content: center !important;
   margin: 0 auto !important;
+  white-space: nowrap !important;
   white-space: normal !important;
   text-align: center !important;
   max-width: 100%;
@@ -14453,6 +14461,7 @@ svg.icon-danger {
   float: none !important;
 }
 
+/* Actions Column & Internal Action Buttons - Clean Right Justification */
 /* Actions Column & Internal Action Buttons - Clean Center Justification */
 .admin-shell:not(.reception-shell) .table-card th.col-actions,
 .admin-shell:not(.reception-shell) .table-card td.col-actions,
@@ -14466,6 +14475,9 @@ svg.icon-danger {
 .admin-table td.col-actions {
   min-width: 0 !important;
   max-width: none !important;
+  text-align: right !important;
+  padding-right: 20px !important;
+  padding-left: 6px !important;
   text-align: center !important;
   padding-right: 12px !important;
   padding-left: 12px !important;
@@ -14474,10 +14486,14 @@ svg.icon-danger {
 .admin-shell:not(.reception-shell) .row-actions,
 .admin-table-card:not(.reception-table-card) .row-actions,
 .admin-table td.col-actions .row-actions {
+  display: flex !important;
   display: inline-flex !important;
   align-items: center !important;
+  justify-content: flex-end !important;
   justify-content: center !important;
   min-width: 0 !important;
+  width: 100% !important;
+  margin: 0 0 0 auto !important;
   width: auto !important;
   margin: 0 auto !important;
   padding: 0 !important;
@@ -14488,6 +14504,7 @@ svg.icon-danger {
 .admin-table-card:not(.reception-table-card) .action-dropdown,
 .admin-table .action-dropdown {
   display: inline-flex !important;
+  justify-content: flex-end !important;
   justify-content: center !important;
 }
 
@@ -17198,6 +17215,9 @@ svg.icon-danger {
   white-space: normal !important;
   overflow: visible !important;
   text-overflow: clip !important;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.4;
   overflow-wrap: anywhere !important;
   word-break: normal !important;
   line-height: 1.4 !important;

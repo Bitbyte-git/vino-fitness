@@ -209,11 +209,10 @@ function Overview({ role, onNavigate }) {
       let dashboardData = statsResponse.data.data;
       if (role === 'admin' && user?.role === 'admin') {
         const attendanceDates = recentGymDates(7);
-        const [revenueResult, attendanceResult, membershipsResult, slotsResult] = await Promise.allSettled([
+        const [revenueResult, attendanceResult, membershipsResult] = await Promise.allSettled([
           api.get('/reports/revenue'),
           api.get('/reports/attendance', { params: { startDate: attendanceDates[0], endDate: attendanceDates[6] } }),
           api.get('/reports/memberships'),
-          api.get('/reports/slot-utilization'),
         ]);
         if (revenueResult.status === 'fulfilled') {
           const revenueResponse = revenueResult.value;
@@ -255,29 +254,6 @@ function Overview({ role, onNavigate }) {
           dashboardData = {
             ...dashboardData,
             membershipDistribution: Object.entries(byStatus).map(([name, value]) => ({ name, value: Number(value) || 0 })),
-          };
-        }
-        if (slotsResult.status === 'fulfilled') {
-          const utilization = slotsResult.value.data.data?.utilization || [];
-          const groupedSlots = utilization.reduce((groups, slot) => {
-            const key = `${slot.name}|${slot.startTime}|${slot.endTime}`;
-            const existing = groups.get(key) || {
-              name: slot.name,
-              time: `${slot.startTime}-${slot.endTime}`,
-              members: 0,
-              capacity: Number(slot.maxCapacity) || 0,
-            };
-            existing.members += Number(slot.currentAllocations) || 0;
-            existing.capacity = Math.max(existing.capacity, Number(slot.maxCapacity) || 0);
-            groups.set(key, existing);
-            return groups;
-          }, new Map());
-          dashboardData = {
-            ...dashboardData,
-            slotUtilization: [...groupedSlots.values()].map(slot => ({
-              ...slot,
-              utilization: slot.capacity ? Math.round(slot.members / slot.capacity * 100) : 0,
-            })),
           };
         }
       }

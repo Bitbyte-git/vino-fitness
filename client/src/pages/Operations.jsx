@@ -226,6 +226,7 @@ export default function Operations({ section, user, query = '' }) {
   const [values, setValues] = useState({});
   const [choices, setChoices] = useState({});
   const [busy, setBusy] = useState(false);
+  const [optionsLoading, setOptionsLoading] = useState(false);
   const [report, setReport] = useState('registrations');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -253,6 +254,7 @@ export default function Operations({ section, user, query = '' }) {
   }, [section, page, rows, user?.role]);
 
   useEffect(() => {
+    setPage(1);
     if (query !== memberSearch) {
       setMemberSearch(query || '');
     }
@@ -406,6 +408,7 @@ export default function Operations({ section, user, query = '' }) {
   useEffect(() => {
     setPage(1);
     setRows([]);
+    setPagination(null);
     setAction(null);
     setReceipt(null);
     setDetails(null);
@@ -492,10 +495,10 @@ export default function Operations({ section, user, query = '' }) {
       finally { if (active) setLoading(false); }
     };
     load(); return () => { active = false; };
-  }, [section, user, query, memberSearch, page, revision, report, startDate, endDate, filters]);
+  }, [section, user, query, memberSearch, ['members', 'trainers', 'users', 'notifications', 'audit'].includes(section) ? page : 1, revision, report, startDate, endDate, filters]);
 
   const begin = async (title, method, url, fields = [], row = {}, defaults = {}) => {
-    setError(''); setNotice(''); setBusy(true);
+    setError(''); setNotice(''); setOptionsLoading(true);
     setMemberSlot(undefined); setSlotLoading(false);
     const initial = { ...row, ...defaults };
     for (const f of fields) {
@@ -506,6 +509,10 @@ export default function Operations({ section, user, query = '' }) {
     setValues(initial);
     setAction({ title, method, url, fields, key: crypto.randomUUID() });
     const needed = [...new Set(fields.map(f => f.type).filter(type => ['members', 'trainers', 'plans', 'slots', 'memberships'].includes(type)))];
+    if (!needed.length) {
+      setOptionsLoading(false);
+      return;
+    }
     try {
       const entries = await Promise.all(needed.map(async type => {
         const response = await api.get({ members: '/members', trainers: user?.role === 'member' ? '/registration/trainers' : '/trainers', plans: '/membership-plans', slots: '/time-slots', memberships: '/memberships' }[type], { params: { limit: 100, dayOfWeek: type === 'slots' ? 'monday' : undefined } });
@@ -521,7 +528,7 @@ export default function Operations({ section, user, query = '' }) {
         return [type, items];
       }));
       setChoices(Object.fromEntries(entries));
-    } catch (err) { setError(err.response?.data?.error || 'Unable to load form options'); } finally { setBusy(false); }
+    } catch (err) { setError(err.response?.data?.error || 'Unable to load form options'); } finally { setOptionsLoading(false); }
   };
   const changeField = async (formField, value) => {
     setValues(current => ({ ...current, [formField.name]: value }));
@@ -699,6 +706,12 @@ export default function Operations({ section, user, query = '' }) {
   if (filters.role !== 'all') {
     visible = visible.filter(row => (row.role || '').toLowerCase() === filters.role.toLowerCase());
   }
+  const PAGE_SIZE = 25;
+  const isServerPaginated = Boolean(pagination);
+  const totalRecords = isServerPaginated ? (pagination.total ?? visible.length) : visible.length;
+  const totalPages = isServerPaginated ? Math.max(1, pagination.pages || 1) : Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const displayedRows = isServerPaginated ? visible : visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   let columns = section === 'reports' ? reportColumns[report] || [] : definition?.columns || [];
   if (user.role === 'trainer') {
     if (section === 'members') columns = ['member', 'fitnessGoal', 'dailyGymTime', 'status'];
@@ -2093,7 +2106,7 @@ export default function Operations({ section, user, query = '' }) {
         </div>
         <div className="form-actions operation-form-actions">
           <button type="button" className="outline-btn modal-cancel-btn" disabled={busy} onClick={() => { setAction(null); setError(''); }}>Cancel</button>
-          <button className="lime-btn modal-confirm-btn" disabled={busy}>{busy ? 'Saving…' : 'Confirm'}</button>
+          <button className="lime-btn modal-confirm-btn" disabled={busy || optionsLoading}>{busy ? 'Saving…' : optionsLoading ? 'Loading…' : 'Confirm'}</button>
         </div>
       </form>
     </div>}
@@ -2142,7 +2155,7 @@ export default function Operations({ section, user, query = '' }) {
           <button
             type="button"
             className={`luxury-tab-item ${attendanceTab === 'all' ? 'active' : ''}`}
-            onClick={() => setAttendanceTab('all')}
+            onClick={() => { setAttendanceTab('all'); setPage(1); }}
           >
             <span>All Attendance Records</span>
             <span className="tab-pill-badge">{rows.length}</span>
@@ -2150,7 +2163,7 @@ export default function Operations({ section, user, query = '' }) {
           <button
             type="button"
             className={`luxury-tab-item live-pulse ${attendanceTab === 'active' ? 'active' : ''}`}
-            onClick={() => setAttendanceTab('active')}
+            onClick={() => { setAttendanceTab('active'); setPage(1); }}
           >
             <span className="beacon-ping" />
             <span>Currently Active in Studio</span>
@@ -2218,7 +2231,7 @@ export default function Operations({ section, user, query = '' }) {
               </tr>
             </thead>
             <tbody>
-              {visible.length ? visible.map((row, i) => (
+              {displayedRows.length ? displayedRows.map((row, i) => (
                 <tr key={row._id || row.slotId || i}>
                   {columns.map(key => <td key={key} className={`col-${key}`}>{renderCell(row, key)}</td>)}
                   {showActions && (
@@ -2238,7 +2251,7 @@ export default function Operations({ section, user, query = '' }) {
           </table>
         </div>
       </section>)}
-    {pagination && <div className="form-actions"><button className="outline-btn" disabled={page <= 1} onClick={() => setPage(v => v - 1)}>Previous</button><span>Page {page} of {pagination.pages || 1} • {pagination.total} records</span><button className="outline-btn" disabled={page >= pagination.pages} onClick={() => setPage(v => v + 1)}>Next</button></div>}
+    {(pagination || totalPages > 1) && <div className="form-actions"><button className="outline-btn" disabled={currentPage <= 1} onClick={() => setPage(v => Math.max(1, v - 1))}>Previous</button><span>Page {currentPage} of {totalPages} • {totalRecords} records</span><button className="outline-btn" disabled={currentPage >= totalPages} onClick={() => setPage(v => Math.min(totalPages, v + 1))}>Next</button></div>}
   </div>;
 }
 

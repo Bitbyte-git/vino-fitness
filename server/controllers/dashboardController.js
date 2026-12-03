@@ -131,7 +131,7 @@ exports.getAdminDashboard = async (req, res, next) => {
           time: `${slot.startTime}-${slot.endTime}`,
           members: slot.currentCapacity,
           capacity: slot.maxCapacity,
-          utilization: Math.round((slot.currentCapacity / slot.maxCapacity) * 100),
+          utilization: slot.maxCapacity ? Math.round((slot.currentCapacity / slot.maxCapacity) * 100) : 0,
         })),
       },
     });
