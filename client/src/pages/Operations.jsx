@@ -2086,7 +2086,7 @@ export default function Operations({ section, user, query = '' }) {
           {!action.fields.length && <p>Confirm this action. It will be recorded against your account.</p>}
           <div className="form-grid">{action.fields.map(f => <Fragment key={f.name}>
             {trainerForm && trainerSectionTitles[f.name] && <div className="trainer-form-section"><h3>{trainerSectionTitles[f.name][0]}</h3><p>{trainerSectionTitles[f.name][1]}</p></div>}
-            <label className={`operation-field field-${f.name} ${['days', 'checks'].includes(f.type) ? 'full-width' : ''}`}>{f.label}
+            <label className={`operation-field field-${f.name} ${['days', 'checks', 'checkbox'].includes(f.type) ? 'full-width' : ''} ${f.type === 'checkbox' ? 'operation-checkbox-field' : ''}`}>{f.label}
             {f.type === 'sessions' ? <div className="session-inputs">
               {(values.sessions || []).map((session, index) => <div className="session-row" key={index}>
                 {['name', 'startTime', 'endTime'].map(key => <input key={key} aria-label={`Session ${index + 1} ${label(key)}`} required type={key === 'name' ? 'text' : 'time'} value={session[key] || ''} onChange={e => setValues({ ...values, sessions: values.sessions.map((current, i) => i === index ? { ...current, [key]: e.target.value } : current) })}/>)}
