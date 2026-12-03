@@ -66,51 +66,53 @@ export default function AttendanceKiosk({ user, onRecorded }) {
     const scanner = createMorFinAuth({ baseUrl: import.meta.env.VITE_MANTRA_SERVICE_URL || 'https://localhost:8030/morfinauth' });
     const sessionRunner = scanner.runSession;
     scanner.runSession = (options, task) => sessionRunner({ ...options, clientKey: clientKey.current }, task);
-    const flow = createAttendanceScanner({ scanner, transport, onState: next => {
-      if (!live || exiting) return;
-      setState(next);
-      if (next.result?.recorded) {
-        loadOverview();
-        recorded.current?.();
-        triggerPopup({
-          type: 'success',
-          title: next.result.isSpecialHours ? 'Welcome! Special Opening Attendance' : 'Thank you! Attendance marked',
-          subtitle: next.result.reconfirmed
-            ? (next.result.message || 'Check-in confirmed. You are already checked in.')
-            : next.result.action === 'checkout'
-              ? (next.result.message || `Check-out recorded (${next.result.sessionDurationFormatted || 'session workout'}).`)
-              : next.result.isSpecialHours
-                ? 'Check-in recorded under Special Opening Time. Welcome to Vino Fitness Studio!'
-                : 'Check-in recorded successfully. Welcome to Vino Fitness Studio!',
-          member: next.result.member,
-          action: next.result.action === 'checkout' ? 'Check out' : 'Check in',
-          sessionName: next.result.sessionName,
-          duration: next.result.action === 'checkout' ? next.result.sessionDurationFormatted : null,
-          dailySpending: next.result.dailySpending,
-          isSpecialHours: Boolean(next.result.isSpecialHours),
-        });
-      } else if (
-        next.code === 'UNKNOWN_FINGERPRINT' ||
-        next.code === 'POOR_CAPTURE' ||
-        next.code === 'AMBIGUOUS_FINGERPRINT' ||
-        (next.phase === 'result' && !next.result?.recorded) ||
-        next.phase === 'error' ||
-        next.phase === 'disconnected'
-      ) {
-        // Never show popup for capture timeouts or silent idle scanning
-        if (
-          next.code === 'CAPTURE_TIMEOUT' ||
-          next.code === 'SERVICE_TIMEOUT' ||
-          next.message?.includes('-2019') ||
-          next.message?.toLowerCase().includes('timed out')
+    const flow = createAttendanceScanner({
+      scanner, transport, onState: next => {
+        if (!live || exiting) return;
+        setState(next);
+        if (next.result?.recorded) {
+          loadOverview();
+          recorded.current?.();
+          triggerPopup({
+            type: 'success',
+            title: next.result.isSpecialHours ? 'Welcome! Special Opening Attendance' : 'Thank you! Attendance marked',
+            subtitle: next.result.reconfirmed
+              ? (next.result.message || 'Check-in confirmed. You are already checked in.')
+              : next.result.action === 'checkout'
+                ? (next.result.message || `Check-out recorded (${next.result.sessionDurationFormatted || 'session workout'}).`)
+                : next.result.isSpecialHours
+                  ? 'Check-in recorded under Special Opening Time. Welcome to Vino Fitness Studio!'
+                  : 'Check-in recorded successfully. Welcome to Vino Fitness Studio!',
+            member: next.result.member,
+            action: next.result.action === 'checkout' ? 'Check out' : 'Check in',
+            sessionName: next.result.sessionName,
+            duration: next.result.action === 'checkout' ? next.result.sessionDurationFormatted : null,
+            dailySpending: next.result.dailySpending,
+            isSpecialHours: Boolean(next.result.isSpecialHours),
+          });
+        } else if (
+          next.code === 'UNKNOWN_FINGERPRINT' ||
+          next.code === 'POOR_CAPTURE' ||
+          next.code === 'AMBIGUOUS_FINGERPRINT' ||
+          (next.phase === 'result' && !next.result?.recorded) ||
+          next.phase === 'error' ||
+          next.phase === 'disconnected'
         ) {
-          return;
+          // Never show popup for capture timeouts or silent idle scanning
+          if (
+            next.code === 'CAPTURE_TIMEOUT' ||
+            next.code === 'SERVICE_TIMEOUT' ||
+            next.message?.includes('-2019') ||
+            next.message?.toLowerCase().includes('timed out')
+          ) {
+            return;
+          }
+          const feedback = parseBiometricFeedback(next);
+          if (feedback?.isSilent) return;
+          triggerPopup(feedback);
         }
-        const feedback = parseBiometricFeedback(next);
-        if (feedback?.isSilent) return;
-        triggerPopup(feedback);
       }
-    } });
+    });
     controller.current = flow;
     const stop = reason => { stopTask = (async () => { if (live) setDraining(true); await flow.stop(reason); if (live) setDraining(false); })(); return stopTask; };
     const visibility = () => {
@@ -278,15 +280,6 @@ export default function AttendanceKiosk({ user, onRecorded }) {
 
       <article className="kiosk-kpi-card session">
         <div className="kpi-icon-wrap"><Clock size={22} /></div>
-        <div>
-          <span className="kpi-label">OPERATING SESSION</span>
-          <div className="kpi-value-row">
-            <strong style={{ fontSize: '18px' }}>
-              {new Date().getHours() < 12 ? 'Morning Session' : new Date().getHours() < 16 ? 'Afternoon Session' : 'Evening Session'}
-            </strong>
-          </div>
-          <small>{new Date().getHours() < 12 ? '5:00 AM – 10:00 AM' : new Date().getHours() < 17 ? '10:00 AM – 5:00 PM (Break)' : '5:00 PM – 9:00 PM'}</small>
-        </div>
       </article>
 
       <article className="kiosk-kpi-card hardware">
