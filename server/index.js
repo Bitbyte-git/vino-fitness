@@ -32,6 +32,7 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./docs/swagger');
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Middleware
 app.disable('x-powered-by');
