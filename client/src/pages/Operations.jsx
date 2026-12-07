@@ -1205,6 +1205,10 @@ export default function Operations({ section, user, query = '' }) {
       if (!value) return <span className="text-muted">—</span>;
       return <span className="receipt-capsule">{value}</span>;
     }
+    if (key === 'transactionId') {
+      if (!value) return <span className="text-muted">—</span>;
+      return <span className="txn-id-text">{value}</span>;
+    }
     if (section === 'payments' && key === 'amount') {
       return <strong className="luxury-currency-amount">₹{Number(value || 0).toLocaleString('en-IN')}</strong>;
     }

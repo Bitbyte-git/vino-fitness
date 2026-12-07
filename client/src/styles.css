@@ -17286,9 +17286,23 @@ svg.icon-danger {
 }
 
 .table-card table td.col-transactionId,
+.admin-table td.col-transactionId {
+  width: 175px;
+  max-width: 175px;
+}
+
+.txn-id-text {
+  display: inline-block;
+  max-width: 165px;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-all !important;
+  line-height: 1.35;
+  text-align: center;
+}
+
 .table-card table td.col-email,
 .table-card table td.col-receiptNumber,
-.admin-table td.col-transactionId,
 .admin-table td.col-email,
 .admin-table td.col-receiptNumber {
   overflow-wrap: anywhere !important;
