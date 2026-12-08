@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { syncTrainerNameAcrossCollections } = require('../services/denormalizeService');
 
 const trainerProfileSchema = new mongoose.Schema({
   allocationVersion: { type: Number, default: 0 },
@@ -95,6 +96,13 @@ trainerProfileSchema.pre('save', function () {
   if (this.isModified('fullName') || !this.avatarInitials) {
     const names = this.fullName.split(' ');
     this.avatarInitials = names.map(n => n[0]).join('').toUpperCase().slice(0, 2);
+  }
+  this._syncDenormalized = !this.isNew && (this.isModified('fullName') || this.isModified('trainerId'));
+});
+
+trainerProfileSchema.post('save', async function (doc) {
+  if (doc?._syncDenormalized) {
+    await syncTrainerNameAcrossCollections(doc, typeof doc.$session === 'function' ? doc.$session() : null);
   }
 });
 

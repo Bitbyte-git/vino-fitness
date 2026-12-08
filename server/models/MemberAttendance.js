@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { populateAttendancePersonFields } = require('../services/denormalizeService');
 
 const memberAttendanceSchema = new mongoose.Schema({
   branch: { type: String },
@@ -126,7 +127,7 @@ memberAttendanceSchema.index({ sessionOpen: 1, checkInTime: 1 });
 memberAttendanceSchema.index({ updatedAt: -1 });
 memberAttendanceSchema.index({ member: 1, attendanceDate: 1, sessionName: 1 });
 
-memberAttendanceSchema.pre('save', function () {
+memberAttendanceSchema.pre('save', async function () {
   this.updatedAt = Date.now();
   
   // Calculate duration if check-out time is set
@@ -136,6 +137,8 @@ memberAttendanceSchema.pre('save', function () {
   } else {
     this.duration = 0;
   }
+
+  await populateAttendancePersonFields(this);
 });
 
 module.exports = mongoose.model('MemberAttendance', memberAttendanceSchema);

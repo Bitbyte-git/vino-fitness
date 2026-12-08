@@ -60,7 +60,7 @@ const config = {
     keys: biometricKeys(),
     retainImages: process.env.BIOMETRIC_RETAIN_IMAGES === 'true',
     cooldownSeconds: Number(process.env.BIOMETRIC_COOLDOWN_SECONDS || 60),
-    rearmSeconds: Number(process.env.BIOMETRIC_REARM_SECONDS || 5),
+    rearmSeconds: Number(process.env.BIOMETRIC_REARM_SECONDS || 2),
     staleHours: Number(process.env.BIOMETRIC_STALE_SESSION_HOURS || 16),
     stalePolicy: process.env.BIOMETRIC_STALE_SESSION_POLICY || 'review',
     identificationMode: (process.env.RENDER || process.platform !== 'win32' || nodeEnv === 'production')

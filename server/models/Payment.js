@@ -1,10 +1,19 @@
 const mongoose = require('mongoose');
+const { populateMemberFields } = require('../services/denormalizeService');
 
 const paymentSchema = new mongoose.Schema({
   member: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'MemberProfile',
     required: true,
+  },
+  memberName: {
+    type: String,
+    trim: true,
+  },
+  memberCode: {
+    type: String,
+    trim: true,
   },
   membership: {
     type: mongoose.Schema.Types.ObjectId,
@@ -104,8 +113,9 @@ const paymentSchema = new mongoose.Schema({
   },
 });
 
-paymentSchema.pre('save', function () {
+paymentSchema.pre('save', async function () {
   this.updatedAt = Date.now();
+  await populateMemberFields(this);
 });
 
 module.exports = mongoose.model('Payment', paymentSchema);

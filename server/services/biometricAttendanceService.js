@@ -138,8 +138,7 @@ async function getCandidates(operator) {
 }
 
 async function identify({ stationToken, verificationToken, probeTemplate, templateFormat, matchedMemberId, matchedEnrollmentReference, diagnostics }, operator) {
-  await actor(operator);
-  const station = await stationFor(stationToken, operator);
+  const [, station] = await Promise.all([actor(operator), stationFor(stationToken, operator)]);
   const verification = await verificationFor(verificationToken, station, operator);
   if (verification.state !== 'issued' || verification.expiresAt <= new Date()) throw error('VERIFICATION_EXPIRED', 'Verification is expired or no longer usable');
   if (!engine.available()) return engine.identify();
@@ -160,19 +159,20 @@ async function identify({ stationToken, verificationToken, probeTemplate, templa
       throw error('UNKNOWN_FINGERPRINT', 'Fingerprint is not recognized. No attendance recorded.', 422);
     }
     await mongoose.connection.transaction(async session => {
-      await actor(operator, session);
-      await stationFor(stationToken, operator, session, { lock: true });
-      const enrollment = await Enrollment.findOne({
-        $or: [
-          { member: result.memberId },
-          { trainer: result.memberId },
-          { user: result.memberId },
-        ],
-        enrollmentReference: result.enrollmentReference,
-        isActive: true,
-        enrollmentStatus: 'enrolled',
-        schemaVersion: 2,
-      }).session(session);
+      const [, enrollment] = await Promise.all([
+        stationFor(stationToken, operator, session, { lock: true }),
+        Enrollment.findOne({
+          $or: [
+            { member: result.memberId },
+            { trainer: result.memberId },
+            { user: result.memberId },
+          ],
+          enrollmentReference: result.enrollmentReference,
+          isActive: true,
+          enrollmentStatus: 'enrolled',
+          schemaVersion: 2,
+        }).session(session),
+      ]);
       if (!enrollment) throw error('ENROLLMENT_INACTIVE', 'The identified enrollment is no longer active', 403);
       const updated = await Verification.updateOne({ _id: verification._id, state: 'issued', expiresAt: { $gt: new Date() } },
         { $set: { state: 'verified', member: result.memberId, enrollmentReference: result.enrollmentReference } }, { session });
@@ -222,7 +222,6 @@ async function identify({ stationToken, verificationToken, probeTemplate, templa
 }
 
 async function record({ stationToken, verificationToken, eventId }, operator) {
-  await actor(operator);
   if (typeof eventId !== 'string' || !/^[0-9a-f-]{36}$/.test(eventId)) throw error('INVALID_EVENT', 'Use the server-issued event ID', 400);
   return mongoose.connection.transaction(async session => {
     await actor(operator, session);

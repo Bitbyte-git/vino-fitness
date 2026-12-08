@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { populateMemberFields, populateSlotFields } = require('../services/denormalizeService');
 
 const memberSlotAllocationSchema = new mongoose.Schema({
   member: {
@@ -6,10 +7,22 @@ const memberSlotAllocationSchema = new mongoose.Schema({
     ref: 'MemberProfile',
     required: true,
   },
+  memberName: {
+    type: String,
+    trim: true,
+  },
+  memberCode: {
+    type: String,
+    trim: true,
+  },
   timeSlot: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'GymTimeSlot',
     required: true,
+  },
+  slotName: {
+    type: String,
+    trim: true,
   },
   membership: {
     type: mongoose.Schema.Types.ObjectId,
@@ -49,8 +62,9 @@ memberSlotAllocationSchema.index(
 );
 memberSlotAllocationSchema.index({ timeSlot: 1, status: 1 });
 
-memberSlotAllocationSchema.pre('save', function () {
+memberSlotAllocationSchema.pre('save', async function () {
   this.updatedAt = Date.now();
+  await Promise.all([populateMemberFields(this), populateSlotFields(this)]);
 });
 
 module.exports = mongoose.model('MemberSlotAllocation', memberSlotAllocationSchema);

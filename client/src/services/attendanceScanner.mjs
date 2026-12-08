@@ -45,13 +45,16 @@ export function createAttendanceScanner({ scanner, transport, onState, wait = de
           while (current(generation, signal)) {
             let capture;
             try {
-              if (needsDeviceReset) {
-                emit({ phase: 'rearming', device: handle.device, message: 'Reinitializing scanner for the next finger...' });
-                await handle.reinitialize();
-                if (!current(generation, signal)) break;
-                needsDeviceReset = false;
-              }
-              const challenge = await transport.challenge(station, signal);
+              const [, challenge] = await Promise.all([
+                needsDeviceReset
+                  ? (async () => {
+                      emit({ phase: 'rearming', device: handle.device, message: 'Reinitializing scanner for the next finger...' });
+                      await handle.reinitialize();
+                      needsDeviceReset = false;
+                    })()
+                  : Promise.resolve(),
+                transport.challenge(station, signal),
+              ]);
               if (!current(generation, signal)) break;
               emit({ phase: 'capturing', device: handle.device, message: 'Ready - place your finger.' });
               needsDeviceReset = true;
@@ -65,23 +68,37 @@ export function createAttendanceScanner({ scanner, transport, onState, wait = de
 
               if (candidates && candidates.length > 0) {
                 let match = null;
+                let comparisons = 0;
                 const startMatch = Date.now();
-                for (const candidate of candidates) {
-                  if (!current(generation, signal)) break;
-                  try {
-                    const check = await scanner.verify({
-                      probeTemplate: capture.templateBase64,
-                      galleryTemplate: candidate.galleryTemplate,
-                      templateFormat: 'FMR_V2005',
-                      signal,
-                    });
-                    if (check && check.matched) {
-                      match = candidate;
-                      break;
-                    }
-                  } catch (vErr) {
-                    if (['DEVICE_DISCONNECTED', 'SERVICE_UNAVAILABLE'].includes(vErr?.code)) throw vErr;
+                const matchAbort = new AbortController();
+                const onOuterAbort = () => matchAbort.abort();
+                signal?.addEventListener('abort', onOuterAbort, { once: true });
+                const BATCH_SIZE = 6;
+                try {
+                  for (let i = 0; i < candidates.length && !match && current(generation, signal); i += BATCH_SIZE) {
+                    const batch = candidates.slice(i, i + BATCH_SIZE);
+                    await Promise.all(batch.map(async (candidate) => {
+                      if (match || matchAbort.signal.aborted) return;
+                      comparisons += 1;
+                      try {
+                        const check = await scanner.verify({
+                          probeTemplate: capture.templateBase64,
+                          galleryTemplate: candidate.galleryTemplate,
+                          templateFormat: 'FMR_V2005',
+                          signal: matchAbort.signal,
+                        });
+                        if (check && check.matched && !match) {
+                          match = candidate;
+                          matchAbort.abort();
+                        }
+                      } catch (vErr) {
+                        if (vErr?.code === 'CAPTURE_CANCELLED' || matchAbort.signal.aborted) return;
+                        if (['DEVICE_DISCONNECTED', 'SERVICE_UNAVAILABLE'].includes(vErr?.code)) throw vErr;
+                      }
+                    }));
                   }
+                } finally {
+                  signal?.removeEventListener('abort', onOuterAbort);
                 }
                 capture = null;
                 if (!current(generation, signal)) break;
@@ -93,7 +110,7 @@ export function createAttendanceScanner({ scanner, transport, onState, wait = de
                 await transport.identify(station, challenge.verificationToken, {
                   matchedMemberId: match.memberId,
                   matchedEnrollmentReference: match.enrollmentReference,
-                  diagnostics: { comparisons: 1, elapsedMs: Date.now() - startMatch },
+                  diagnostics: { comparisons, elapsedMs: Date.now() - startMatch },
                 }, signal);
               } else {
                 await transport.identify(station, challenge.verificationToken, capture, signal);
