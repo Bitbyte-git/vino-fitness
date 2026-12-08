@@ -31,4 +31,4 @@ exports.close = run(['stationToken'], req => service.closeStation(req.body.stati
 exports.rearm = run(['stationToken'], req => service.confirmRemoval(req.body.stationToken, req.user.id));
 exports.challenge = run(['stationToken'], req => service.issueVerification(req.body.stationToken, req.user.id));
 exports.identify = run(['stationToken', 'verificationToken', 'probeTemplate', 'templateFormat', 'matchedMemberId', 'matchedEnrollmentReference', 'diagnostics'], req => service.identify(req.body, req.user.id));
-exports.record = run(['stationToken', 'verificationToken', 'eventId'], req => service.record(req.body, req.user.id));
+exports.record = run(['stationToken', 'verificationToken', 'eventId', 'matchedMemberId', 'matchedEnrollmentReference', 'diagnostics'], req => service.record(req.body, req.user.id));
