@@ -107,7 +107,7 @@ async function getCandidates(operator) {
     .populate('member', 'memberId fullName avatarInitials profilePicture')
     .populate('trainer', 'trainerId fullName avatarInitials')
     .populate('user', 'name email role')
-    .sort({ _id: 1 })
+    .sort({ updatedAt: -1, _id: -1 })
     .limit(config.biometric.searchMaxCandidates)
     .lean();
 
@@ -219,7 +219,7 @@ async function identify({ stationToken, verificationToken, probeTemplate, templa
   } finally { probe.fill(0); }
 }
 
-async function record({ stationToken, verificationToken, eventId }, operator) {
+async function record({ stationToken, verificationToken, eventId, matchedMemberId, matchedEnrollmentReference, diagnostics }, operator) {
   if (typeof eventId !== 'string' || !/^[0-9a-f-]{36}$/.test(eventId)) throw error('INVALID_EVENT', 'Use the server-issued event ID', 400);
   return mongoose.connection.transaction(async session => {
     await actor(operator, session);
@@ -229,7 +229,28 @@ async function record({ stationToken, verificationToken, eventId }, operator) {
     if (verification.eventId !== eventId) throw error('EVENT_MISMATCH', 'Idempotency key does not match the verification', 409);
     if (verification.state === 'consumed') return verification.result;
     const station = await stationFor(stationToken, operator, session, { lock: true, now });
-    if (verification.state !== 'verified' || verification.expiresAt <= now) throw error('UNTRUSTED_VERIFICATION', 'A fresh trusted identification is required', 403);
+    if (verification.expiresAt <= now) throw error('UNTRUSTED_VERIFICATION', 'A fresh trusted identification is required', 403);
+
+    if (verification.state === 'issued' && matchedMemberId && matchedEnrollmentReference && engine.available()) {
+      const idResult = await engine.identify({
+        memberId: matchedMemberId,
+        enrollmentReference: matchedEnrollmentReference,
+        challenge: verification.challenge,
+        eventId: verification.eventId,
+        stationContext: station.contextId,
+        operator: String(operator),
+        expiresAt: verification.expiresAt,
+        diagnostics,
+      });
+      if (idResult.outcome !== 'identified') {
+        await Verification.updateOne({ _id: verification._id, state: 'issued' }, { $set: { state: 'rejected' } }, { session });
+        throw error('UNKNOWN_FINGERPRINT', 'Fingerprint is not recognized. No attendance recorded.', 422);
+      }
+      verification.member = idResult.memberId;
+      verification.enrollmentReference = idResult.enrollmentReference;
+    } else if (verification.state !== 'verified') {
+      throw error('UNTRUSTED_VERIFICATION', 'A fresh trusted identification is required', 403);
+    }
 
     // Resolve target person (Member, Trainer, or Reception user)
     let personType = 'member';
@@ -549,7 +570,11 @@ async function record({ stationToken, verificationToken, eventId }, operator) {
         }
       }
     }
-    await Verification.updateOne({ _id: verification._id, state: 'verified' }, { $set: { state: 'consumed', result } }, { session });
+    await Verification.updateOne(
+      { _id: verification._id, state: { $in: ['issued', 'verified'] } },
+      { $set: { state: 'consumed', member: verification.member, enrollmentReference: verification.enrollmentReference, result } },
+      { session }
+    );
     await Audit.create([{ user: operator, action: 'biometric_' + result.action, entityType: 'attendance', entityId: targetPersonId,
       changes: { eventId, station: station.contextId, branch: config.gym.branchId, recorded: result.recorded, personType }, timestamp: now }], { session });
     return result;

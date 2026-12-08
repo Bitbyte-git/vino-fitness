@@ -73,7 +73,7 @@ export function createAttendanceScanner({ scanner, transport, onState, wait = de
                 const matchAbort = new AbortController();
                 const onOuterAbort = () => matchAbort.abort();
                 signal?.addEventListener('abort', onOuterAbort, { once: true });
-                const BATCH_SIZE = 6;
+                const BATCH_SIZE = 10;
                 try {
                   for (let i = 0; i < candidates.length && !match && current(generation, signal); i += BATCH_SIZE) {
                     const batch = candidates.slice(i, i + BATCH_SIZE);
@@ -107,19 +107,29 @@ export function createAttendanceScanner({ scanner, transport, onState, wait = de
                   await wait(policy.rearmSeconds * 1000, signal);
                   continue;
                 }
-                await transport.identify(station, challenge.verificationToken, {
+                // Move matched candidate to front (MRU) so frequent punchers match immediately
+                const matchIdx = candidates.indexOf(match);
+                if (matchIdx > 0) {
+                  candidates.splice(matchIdx, 1);
+                  candidates.unshift(match);
+                }
+                emit({ phase: 'recording', device: handle.device, message: 'Confirming attendance with the server...' });
+                pending = {
+                  stationToken: station,
+                  verificationToken: challenge.verificationToken,
+                  eventId: challenge.eventId,
                   matchedMemberId: match.memberId,
                   matchedEnrollmentReference: match.enrollmentReference,
                   diagnostics: { comparisons, elapsedMs: Date.now() - startMatch },
-                }, signal);
+                };
               } else {
                 await transport.identify(station, challenge.verificationToken, capture, signal);
                 capture = null;
+                if (!current(generation, signal)) break;
+                emit({ phase: 'recording', device: handle.device, message: 'Confirming attendance with the server...' });
+                pending = { stationToken: station, verificationToken: challenge.verificationToken, eventId: challenge.eventId };
               }
 
-              if (!current(generation, signal)) break;
-              emit({ phase: 'recording', device: handle.device, message: 'Confirming attendance with the server...' });
-              pending = { stationToken: station, verificationToken: challenge.verificationToken, eventId: challenge.eventId };
               const result = await transport.record(pending, signal);
               pending = null;
               if (!current(generation, signal)) break;
