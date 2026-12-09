@@ -588,6 +588,12 @@ export default function Operations({ section, user, query = '' }) {
         if (values.trainerId) body.trainerId = values.trainerId;
         if (!body.trainerId && user.profile?._id) body.trainerId = user.profile._id;
       }
+      if (action.url === '/attendance/manual-checkout') {
+        if (values.attendanceId) body.attendanceId = values.attendanceId;
+        if (values.memberId) body.memberId = values.memberId;
+        if (values.trainerId) body.trainerId = values.trainerId;
+        if (values.userId) body.userId = values.userId;
+      }
       if (section === 'hours') body.sessions = (values.sessions || []).map(({ name, startTime, endTime }) => ({ name, startTime, endTime }));
       if (section === 'slots' && action.method === 'post') body.dayOfWeek = 'monday';
       for (const key of ['breakStartTime', 'breakEndTime']) if (body[key] === '') delete body[key];
@@ -2106,7 +2112,7 @@ export default function Operations({ section, user, query = '' }) {
               minLength={f.type === 'password' ? section === 'users' ? 12 : 8 : undefined} maxLength={f.type === 'password' ? 72 : undefined}
               checked={f.type === 'checkbox' ? Boolean(values[f.name]) : undefined} value={f.type === 'checkbox' ? undefined : values[f.name] ?? ''}
               onChange={e => changeField(f, f.type === 'checkbox' ? e.target.checked : e.target.value)}/>}</label></Fragment>)}</div>
-          {action.url.startsWith('/attendance/manual-') && values.memberId && <div className={`member-slot-preview ${memberSlot === null ? 'missing' : ''}`}>
+          {action.url === '/attendance/manual-checkin' && values.memberId && <div className={`member-slot-preview ${memberSlot === null ? 'missing' : ''}`}>
             <span>Assigned gym time</span>
             {slotLoading ? <strong>Checking member slot…</strong> : memberSlot?.timeSlot
               ? <><strong>Daily · {displayClock(memberSlot.timeSlot.startTime)} – {displayClock(memberSlot.timeSlot.endTime)}</strong><small>{memberSlot.timeSlot.name}</small></>
