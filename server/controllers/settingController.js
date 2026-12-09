@@ -25,7 +25,7 @@ const defaultSettings = [
   },
   {
     key: 'gym_phone',
-    value: '+91 98765 43210',
+    value: '+91 96884 26590',
     category: 'general',
     description: 'Gym contact phone number',
     isEditable: true,

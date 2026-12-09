@@ -100,7 +100,7 @@ function generateReceiptPdfBuffer(payment) {
       doc.fillColor(primaryColor).fontSize(11).font('Helvetica-Bold').text(gym.name || 'Vino Fitness Studio', 317, partiesTop + 24);
       doc.fillColor(secondaryColor).fontSize(9).font('Helvetica')
         .text(`Address: ${gym.address || 'MG Road, Bengaluru'}`, 317, partiesTop + 40, { width: 230 })
-        .text(`Phone: ${gym.phone || '+91 98765 43210'}`, 317, partiesTop + 54)
+        .text(`Phone: ${gym.phone || '+91 96884 26590'}`, 317, partiesTop + 54)
         .text(`Email: ${gym.email || 'support@vinofitness.com'}`, 317, partiesTop + 68);
 
       // --- PAYMENT METADATA GRID ---

@@ -84,8 +84,8 @@ export function PublicFooter() {
               Coimbatore's elite unisex fitness destination. Powered by Olympic strength platforms, certified personal coaching, and smart biometric check-in.
             </p>
             <div className="studio-footer-contact-chips">
-              <a href="tel:+919876543210" className="footer-chip">
-                <Phone size={13} /> +91 98765 43210
+              <a href="tel:+919688426590" className="footer-chip">
+                <Phone size={13} /> +91 96884 26590
               </a>
               <a href="mailto:contact@vinofitness.com" className="footer-chip">
                 <Mail size={13} /> contact@vinofitness.com

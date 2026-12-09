@@ -117,7 +117,7 @@ const config = {
     timezone: process.env.GYM_TIMEZONE || 'Asia/Kolkata',
     name: process.env.GYM_NAME || 'PulseFit Central',
     address: process.env.GYM_ADDRESS || 'MG Road, Bengaluru',
-    phone: process.env.GYM_PHONE,
+    phone: process.env.GYM_PHONE || '+91 96884 26590',
     email: process.env.GYM_EMAIL,
   },
 };
