@@ -2170,9 +2170,10 @@ tbody tr.selected td {
   }
 
   .workspace header .top-actions .lime-btn {
-    font-size: 0;
-    width: 42px;
-    padding: 0
+    width: auto;
+    padding: 0 12px;
+    font-size: 12.5px;
+    white-space: nowrap;
   }
 
   .workspace header h1 {
@@ -16593,6 +16594,169 @@ svg.icon-danger {
   border-color: rgba(222, 255, 52, 0.5) !important;
   background: rgba(222, 255, 52, 0.08) !important;
   color: #deff34 !important;
+}
+
+@media (max-width: 1024px) {
+  .registration-page {
+    display: block !important;
+    grid-template-columns: 1fr !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+
+  .registration-page .auth-art {
+    display: none !important;
+  }
+
+  .registration-page .auth-form,
+  .registration-page .registration-form-container {
+    padding: 24px 24px 36px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    max-height: none !important;
+    overflow-y: visible !important;
+    overflow-x: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  .registration-page .reg-basic-split {
+    grid-template-columns: 1fr !important;
+    gap: 20px !important;
+  }
+
+  .registration-page .plans-grid,
+  .registration-page .slots-grid,
+  .registration-page .trainers-grid,
+  .registration-page .review-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 16px !important;
+  }
+
+  .registration-page .plan-card,
+  .registration-page .slot-card,
+  .registration-page .trainer-card,
+  .registration-page .review-card,
+  .registration-page .review-receipt-summary {
+    min-width: 0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@media (max-width: 720px) {
+  .registration-page .auth-form,
+  .registration-page .registration-form-container {
+    padding: 18px 14px 32px !important;
+  }
+
+  .registration-page .reg-top-nav {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .registration-page .reg-main-card {
+    padding: 18px 14px 22px !important;
+    border-radius: 16px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .registration-page .plans-grid,
+  .registration-page .slots-grid,
+  .registration-page .trainers-grid,
+  .registration-page .review-cards-grid,
+  .registration-page .form-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .registration-page .auth-form,
+  .registration-page .registration-form-container {
+    padding: 14px 12px 28px !important;
+  }
+
+  .registration-page .reg-top-nav {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .registration-page .reg-top-nav-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .registration-page .stepper {
+    gap: 6px !important;
+    padding-bottom: 4px;
+  }
+
+  .registration-page .step {
+    flex: 0 0 auto !important;
+    height: 34px !important;
+    padding: 0 11px !important;
+    font-size: 11.5px !important;
+  }
+
+  .registration-page .reg-step-header h2 {
+    font-size: 20px !important;
+    line-height: 1.25 !important;
+  }
+
+  .registration-page .reg-step-subtitle {
+    font-size: 13px !important;
+  }
+
+  .registration-page .reg-avatar-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .registration-page .form-actions,
+  .registration-page .reg-basic-actions {
+    flex-direction: column-reverse !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    margin-top: 18px !important;
+    padding-top: 14px !important;
+  }
+
+  .registration-page .form-actions button,
+  .registration-page .reg-basic-actions button {
+    width: 100% !important;
+    justify-content: center !important;
+    white-space: normal !important;
+    text-align: center !important;
+    min-height: 44px;
+    padding: 10px 14px !important;
+  }
+
+  .registration-page .review-card-head,
+  .registration-page .receipt-head,
+  .registration-page .receipt-line,
+  .registration-page .completed-summary-item {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .registration-page .review-item,
+  .registration-page .review-card-body strong,
+  .registration-page .review-card-body span,
+  .registration-page .completed-summary-item strong {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .registration-page .completed-summary-box {
+    padding: 14px !important;
+  }
+
+  .registration-page .health-consent-card {
+    padding: 14px !important;
+  }
 }
 
 /* ═══ Luxury Loading Overlay & Top-Right Success Toast ═══ */
