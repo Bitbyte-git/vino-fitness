@@ -485,7 +485,7 @@ export default function Login() {
           /* ============================================================== */
           <div>
             <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-              <img src="/Gym-Logo-128.png" alt="Vino Fitness Studio" style={{ width: '48px', height: '48px', borderRadius: '12px', margin: '0 auto 14px', display: 'block' }} />
+              <img src="/vino-fitness-logo-128.webp" alt="Vino Fitness Studio" style={{ width: '48px', height: '48px', borderRadius: '12px', margin: '0 auto 14px', display: 'block' }} />
               <h2 style={{ fontSize: '24px', fontWeight: 700, color: '#f5f5f7', margin: '0 0 6px', letterSpacing: '-0.02em' }}>
                 Sign In.
               </h2>

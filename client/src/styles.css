@@ -979,7 +979,7 @@ footer>div a:hover {
 }
 
 .auth-art {
-  background: linear-gradient(90deg, #000000bb, #000000 110%), url('/hero-trainer.png') center/cover;
+  background: linear-gradient(90deg, #000000bb, #000000 110%), url('/hero-trainer.webp') center/cover;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -2585,7 +2585,7 @@ tbody tr.selected td {
   top: 0;
   bottom: 0;
   width: 270px;
-  background: linear-gradient(90deg, transparent, #141714), url('/hero-trainer.png') center 20%/cover
+  background: linear-gradient(90deg, transparent, #141714), url('/hero-trainer.webp') center 20%/cover
 }
 
 .landing .cta>.wrap {
@@ -2757,7 +2757,7 @@ tbody tr.selected td {
     height: 180px;
     width: 100%;
     bottom: auto;
-    background: linear-gradient(0deg, #141714, transparent), url('/hero-trainer.png') center 25%/cover
+    background: linear-gradient(0deg, #141714, transparent), url('/hero-trainer.webp') center 25%/cover
   }
 
   .landing .cta>.wrap {
@@ -2775,7 +2775,7 @@ tbody tr.selected td {
   }
 }
 
-/* Exact layered hero: public/hero-bg.png + public/hero-man.png */
+/* Exact layered hero: public/hero-background.webp + public/hero-man.png */
 .landing {
   position: relative;
   background: #060807
@@ -2787,7 +2787,7 @@ tbody tr.selected td {
   z-index: 0;
   inset: 0 0 auto;
   height: 570px;
-  background-image: linear-gradient(90deg, rgba(4, 6, 5, .08) 0%, rgba(4, 6, 5, 0) 58%, rgba(4, 6, 5, .18) 100%), url('/hero-bg.png');
+  background-image: linear-gradient(90deg, rgba(4, 6, 5, .08) 0%, rgba(4, 6, 5, 0) 58%, rgba(4, 6, 5, .18) 100%), url('/hero-background.webp');
   background-repeat: no-repeat;
   background-position: center top;
   background-size: cover;
@@ -9307,7 +9307,7 @@ tbody tr.selected td {
 
 /* Legacy fallback support */
 .brand-mark {
-  background: url('/Gym-Logo-128.png') center/contain no-repeat !important;
+  background: url('/vino-fitness-logo-128.webp') center/contain no-repeat !important;
   clip-path: none !important;
   width: 36px !important;
   height: 36px !important;
@@ -15304,7 +15304,7 @@ svg.icon-danger {
   background:
     radial-gradient(circle at 75% 32%, rgba(222, 255, 52, 0.22), transparent 45%),
     linear-gradient(180deg, rgba(10, 11, 10, 0.72) 0%, rgba(10, 11, 10, 0.58) 45%, rgba(10, 11, 10, 0.94) 100%),
-    url('/hero-trainer.png') center/cover no-repeat;
+    url('/hero-trainer.webp') center/cover no-repeat;
   border-right: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -16302,7 +16302,7 @@ svg.icon-danger {
   background:
     radial-gradient(circle at 82% 26%, rgba(222, 255, 52, 0.2), transparent 46%),
     linear-gradient(180deg, rgba(8, 9, 8, 0.84) 0%, rgba(8, 9, 8, 0.42) 36%, rgba(8, 9, 8, 0.88) 68%, rgba(8, 9, 8, 0.98) 100%),
-    url('/hero-trainer.png') 68% top / cover no-repeat !important;
+    url('/hero-trainer.webp') 68% top / cover no-repeat !important;
 }
 
 .registration-page .reg-art-body {

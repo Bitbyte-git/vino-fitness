@@ -40,8 +40,8 @@ export function Brand({
       {showLogo && (
         <span className="brand-logo-frame">
           <img
-            src="/Gym-Logo-128.png"
-            srcSet="/Gym-Logo-128.png 1x, /Gym-Logo-512.png 2x"
+            src="/vino-fitness-logo-128.webp"
+            srcSet="/vino-fitness-logo-128.webp 1x, /vino-fitness-logo-512.webp 2x"
             alt="Vino Fitness Studio Crest Logo"
             className="brand-logo-img"
             loading="eager"

@@ -118,7 +118,7 @@ export default function Landing() {
         </div>
 
         <div className="hero-visual">
-          <img className="hero-man" src="/hero-man.png" alt="Vino Fitness Studio Trainer" />
+          <img className="hero-man" src="/hero-athlete.webp" alt="Vino Fitness Studio Trainer" />
 
           <div className={'float-card checkins ' + (selectedCard === 'checkins' ? 'is-active' : '')} {...cardProps('checkins')}>
             <span className="live-dot" />

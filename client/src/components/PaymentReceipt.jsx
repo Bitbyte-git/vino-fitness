@@ -96,7 +96,7 @@ export default function PaymentReceipt({ payment: initialPayment, onClose, onPay
       <article className="receipt-sheet">
         <header className="receipt-header">
           <div className="receipt-brand">
-            <img src="/Gym-Logo-128.png" alt="Vino Fitness Studio" className="receipt-logo" />
+            <img src="/vino-fitness-logo-128.webp" alt="Vino Fitness Studio" className="receipt-logo" />
             <div>
               <strong>
                 VINO <span>FITNESS STUDIO</span>

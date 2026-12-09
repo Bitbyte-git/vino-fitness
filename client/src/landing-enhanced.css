@@ -1170,7 +1170,7 @@
   background-image: 
     linear-gradient(90deg, #101610 0%, rgba(16, 22, 16, 0.65) 35%, transparent 85%),
     linear-gradient(0deg, #080b08 0%, transparent 35%),
-    url('/hero-trainer.png') !important;
+    url('/hero-trainer.webp') !important;
   background-position: center top !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;

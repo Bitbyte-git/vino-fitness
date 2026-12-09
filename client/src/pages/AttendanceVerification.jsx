@@ -332,7 +332,7 @@ export default function AttendanceVerification({ standalone = true }) {
             </button>
           )}
           <div className="verification-logo-wrap">
-            <img src="/Gym-Logo-128.png" alt="Vino Fitness Studio" className="verification-logo-img" />
+            <img src="/vino-fitness-logo-128.webp" alt="Vino Fitness Studio" className="verification-logo-img" />
             <div>
               <h1 className="verification-studio-name">VINO FITNESS STUDIO</h1>
               <span className="verification-studio-sub">UNISEX FITNESS STUDIO • BIOMETRIC ATTENDANCE</span>
