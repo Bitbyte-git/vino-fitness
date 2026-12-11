@@ -130,7 +130,22 @@ export function createAttendanceScanner({ scanner, transport, onState, wait = de
                 pending = { stationToken: station, verificationToken: challenge.verificationToken, eventId: challenge.eventId };
               }
 
-              const result = await transport.record(pending, signal);
+              let result;
+              try {
+                result = await transport.record(pending, signal);
+              } catch (recErr) {
+                if (pending.matchedMemberId && recErr.response?.status === 400 && recErr.response?.data?.code === 'INVALID_REQUEST') {
+                  await transport.identify(station, challenge.verificationToken, {
+                    matchedMemberId: pending.matchedMemberId,
+                    matchedEnrollmentReference: pending.matchedEnrollmentReference,
+                    diagnostics: pending.diagnostics,
+                  }, signal);
+                  pending = { stationToken: station, verificationToken: challenge.verificationToken, eventId: challenge.eventId };
+                  result = await transport.record(pending, signal);
+                } else {
+                  throw recErr;
+                }
+              }
               pending = null;
               if (!current(generation, signal)) break;
               emit({ phase: 'result', device: handle.device, result, message: result.message });
