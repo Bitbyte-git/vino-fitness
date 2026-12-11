@@ -35,7 +35,11 @@ const config = {
   nodeEnv,
   appUrl: process.env.APP_URL || 'http://localhost:5000',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
-  mongodbUri: process.env.MONGODB_URI,
+  mongodbUri: (process.env.MONGODB_URI || '')
+    .trim()
+    .replace(/^MONGODB_URI\s*=\s*/i, '')
+    .replace(/^(['"])(.*)\1$/, '$2')
+    .trim(),
   mongodbFallbackHosts: (process.env.MONGODB_FALLBACK_HOSTS || '')
     .split(',')
     .map((host) => host.trim())
