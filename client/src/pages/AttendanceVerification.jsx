@@ -176,7 +176,9 @@ export default function AttendanceVerification({ standalone = true }) {
               ? (next.result.message || 'Check-in confirmed. You are already checked in.')
               : next.result.action === 'checkout'
                 ? (next.result.message || `Check-out recorded (${next.result.sessionDurationFormatted || 'session workout'}).`)
-                : 'Check-in recorded successfully. Welcome to Vino Fitness Studio!',
+                : next.result.registeredSlot?.timing
+                  ? `Check-in recorded successfully. Welcome to Vino Fitness Studio! (Registered timing: ${next.result.registeredSlot.timing})`
+                  : 'Check-in recorded successfully. Welcome to Vino Fitness Studio!',
             member: next.result.member,
             action: next.result.action === 'checkout' ? 'Check out' : 'Check in',
             sessionName: next.result.sessionName,

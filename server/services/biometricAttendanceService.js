@@ -219,6 +219,15 @@ async function identify({ stationToken, verificationToken, probeTemplate, templa
   } finally { probe.fill(0); }
 }
 
+const formatClock12 = (hhmm) => {
+  if (!hhmm || typeof hhmm !== 'string' || !hhmm.includes(':')) return hhmm || '';
+  const [hStr, mStr] = hhmm.split(':');
+  const h = Number(hStr);
+  const period = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${h12}:${mStr} ${period}`;
+};
+
 async function record({ stationToken, verificationToken, eventId, matchedMemberId, matchedEnrollmentReference, diagnostics }, operator) {
   if (typeof eventId !== 'string' || !/^[0-9a-f-]{36}$/.test(eventId)) throw error('INVALID_EVENT', 'Use the server-issued event ID', 400);
   return mongoose.connection.transaction(async session => {
@@ -442,6 +451,14 @@ async function record({ stationToken, verificationToken, eventId, matchedMemberI
             if (personType === 'member') {
               try {
                 ({ slotAllocation, membership: validatedMembership, isSpecialHours } = await validateAttendanceAccess(member, now, session));
+                if (slotAllocation?.timeSlot?.startTime && slotAllocation?.timeSlot?.endTime) {
+                  result.registeredSlot = {
+                    name: slotAllocation.timeSlot.name || 'Assigned Slot',
+                    startTime: slotAllocation.timeSlot.startTime,
+                    endTime: slotAllocation.timeSlot.endTime,
+                    timing: `${formatClock12(slotAllocation.timeSlot.startTime)} – ${formatClock12(slotAllocation.timeSlot.endTime)}`,
+                  };
+                }
                 if (validatedMembership) {
                   result.membership = {
                     planName: validatedMembership.membershipPlan?.name || 'Membership Plan',
@@ -545,13 +562,16 @@ async function record({ stationToken, verificationToken, eventId, matchedMemberI
           const sessionLabel = (attendance.sessionName || currentSession).charAt(0).toUpperCase() +
             (attendance.sessionName || currentSession).slice(1);
           if (result.action === 'checkin') {
+            const slotSuffix = result.registeredSlot?.timing
+              ? ` • Registered timing: ${result.registeredSlot.timing}`
+              : '';
             result.message = personType === 'trainer'
               ? `Trainer Check-in recorded. Welcome Coach ${fullName}!`
               : personType === 'reception'
               ? `Staff Check-in recorded. Welcome ${fullName}!`
               : result.isSpecialHours
-              ? `Checked in (${sessionLabel} session - Special Opening Time)`
-              : `Checked in (${sessionLabel} session)`;
+              ? `Checked in (${sessionLabel} session - Special Opening Time)${slotSuffix}`
+              : `Checked in (${sessionLabel} session)${slotSuffix}`;
           } else {
             const rolePrefix = personType === 'trainer' ? 'Trainer ' : personType === 'reception' ? 'Staff ' : '';
             result.message = `${rolePrefix}${result.updatedCheckout ? 'Check-out updated' : 'Check-out recorded'}: ${formatDuration(attendance.duration)} (${dailySpending.totalHoursFormatted} total today)`;
