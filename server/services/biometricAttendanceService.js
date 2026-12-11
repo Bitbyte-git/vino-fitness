@@ -338,10 +338,6 @@ async function record({ stationToken, verificationToken, eventId, matchedMemberI
       let attendance = null;
       let openSession = await Attendance.findOne({ ...queryAttendance, sessionOpen: true }).session(session);
 
-      if (process.env.ENFORCE_BRANCH_MATCH === 'true' && openSession?.branch && openSession.branch !== config.gym.branchId) {
-        throw error('BRANCH_MISMATCH', 'This open visit belongs to another branch and requires staff review', 403);
-      }
-
       if (openSession && (openSession.attendanceDate < dayBounds.start || isSessionExpired(openSession, now, config.gym.timezone))) {
         const autoData = calculateAutoCheckout(openSession, now, config.gym.timezone);
         const autoPunch = {

@@ -191,19 +191,6 @@ export function parseBiometricFeedback(next = {}) {
     };
   }
 
-  // 11. Branch mismatch
-  if (
-    code === 'BRANCH_MISMATCH' ||
-    msgLower.includes('branch')
-  ) {
-    return {
-      type: 'error',
-      title: 'Branch Mismatch',
-      subtitle: rawMsg || 'This attendance record belongs to another gym branch. Please contact front desk staff.',
-      member,
-    };
-  }
-
   // 12. Stale session review
   if (
     code === 'STALE_SESSION' ||
