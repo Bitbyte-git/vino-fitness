@@ -225,30 +225,16 @@ export const FINGERPRINT_NOT_RECOGNIZED_AUDIO_URL = `${cleanBase}/Fingerprint-No
 
 export const AUDIO_MODES = {
   ELEVEN_LABS: '11labs',
-  TAMIL: 'tamil',
-  ENGLISH: 'english',
 };
 
-const STORAGE_KEY_AUDIO_MODE = 'pulsefit_kiosk_audio_mode';
-
 export function getAudioMode() {
-  if (typeof window === 'undefined') return AUDIO_MODES.ELEVEN_LABS;
-  try {
-    const val = localStorage.getItem(STORAGE_KEY_AUDIO_MODE);
-    if (val && Object.values(AUDIO_MODES).includes(val)) {
-      return val;
-    }
-  } catch { }
   return AUDIO_MODES.ELEVEN_LABS;
 }
 
-export function setAudioMode(mode) {
+export function setAudioMode() {
   if (typeof window === 'undefined') return;
   try {
-    if (Object.values(AUDIO_MODES).includes(mode)) {
-      localStorage.setItem(STORAGE_KEY_AUDIO_MODE, mode);
-      window.dispatchEvent(new CustomEvent('pulsefit:audio-mode-changed', { detail: { mode } }));
-    }
+    localStorage.setItem('pulsefit_kiosk_audio_mode', AUDIO_MODES.ELEVEN_LABS);
   } catch { }
 }
 
@@ -495,11 +481,9 @@ export function speakVoiceCue(cue, options = {}) {
 export function playPunchFeedback(popup) {
   if (!popup || !isAudioEnabled()) return;
 
-  const currentMode = getAudioMode();
   const isSuccess = popup.type === 'success';
   const isWarning = popup.type === 'warning';
   const memberName = popup.member?.fullName || popup.errorData?.member?.fullName || '';
-  const firstName = memberName ? memberName.split(' ')[0] : '';
   const action = popup.action;
   const subtitle = String(popup.subtitle || '').toLowerCase();
   const title = String(popup.title || '').toLowerCase();
@@ -509,164 +493,44 @@ export function playPunchFeedback(popup) {
     title.includes('check-out') || title.includes('checkout');
   const isReconfirmed = popup.reconfirmed || popup.isReconfirmed;
 
-  // Stop any lingering audio or speech from rapid succession punches
+  // Stop any lingering audio from rapid succession punches
   stopCurrentAudio();
 
   // 1. Success cases
   if (isSuccess) {
     if (isCheckout) {
       playChime('checkout');
-      setTimeout(() => {
-        if (currentMode === AUDIO_MODES.ELEVEN_LABS) {
-          playThankYouAudio(memberName);
-        } else if (currentMode === AUDIO_MODES.ENGLISH) {
-          speakEnglishCue({
-            english: firstName
-              ? `Thank you ${firstName}! Have a great day and come back soon.`
-              : 'Thank you! Check-out recorded. Have a great day and come back soon.',
-          });
-        } else {
-          // Tamil mode (TTS with member name)
-          speakVoiceCue({
-            tamil: firstName
-              ? `நன்றி ${firstName}! மீண்டும் வருக. இந்த நாள் இனிய நாளாக அமையட்டும்.`
-              : 'நன்றி! மீண்டும் வருக. இந்த நாள் இனிய நாளாக அமையட்டும்.',
-            phonetic: firstName
-              ? `Nandri ${firstName}! Meendum varuga. Indha naal iniya naalaaga amaiyattum.`
-              : 'Nandri! Meendum varuga. Indha naal iniya naalaaga amaiyattum.',
-            english: firstName
-              ? `Goodbye ${firstName}! Have a great day.`
-              : 'Check-out recorded. Have a great day!',
-          });
-        }
-      }, 100);
+      setTimeout(() => playThankYouAudio(memberName), 100);
       return;
     }
 
     if (isReconfirmed || subtitle.includes('already')) {
       playChime('reconfirmed');
-      setTimeout(() => {
-        if (currentMode === AUDIO_MODES.ENGLISH) {
-          speakEnglishCue({
-            english: firstName
-              ? `Welcome back ${firstName}, you are already checked in.`
-              : 'You are already checked in for this session.',
-          });
-        } else {
-          speakVoiceCue({
-            tamil: firstName
-              ? `வணக்கம் ${firstName}, நீங்கள் ஏற்கனவே வருகை பதிவு செய்துள்ளீர்கள்.`
-              : 'நீங்கள் ஏற்கனவே வருகை பதிவு செய்துள்ளீர்கள்.',
-            phonetic: firstName
-              ? `Vanakkam ${firstName}, neengal yaerkkanavae varugai padhivu seidhu-vitteergal.`
-              : 'Neengal yaerkkanavae varugai padhivu seidhu-vitteergal.',
-            english: firstName
-              ? `You are already checked in, ${firstName}.`
-              : 'Attendance already recorded.',
-          });
-        }
-      }, 350);
       return;
     }
 
     // Standard Check-in (Welcome)
     playChime('checkin');
-    setTimeout(() => {
-      if (currentMode === AUDIO_MODES.ELEVEN_LABS) {
-        playWelcomeAudio(memberName);
-      } else if (currentMode === AUDIO_MODES.ENGLISH) {
-        speakEnglishCue({
-          english: firstName
-            ? `Welcome ${firstName} to Vino Fitness Studio!`
-            : 'Welcome to Vino Fitness Studio!',
-        });
-      } else {
-        // Tamil mode (TTS with member name)
-        speakVoiceCue({
-          tamil: firstName
-            ? `வணக்கம் ${firstName}! வினோ ஃபிட்னஸ் ஸ்டுடியோவிற்கு நல்வரவு.`
-            : 'வணக்கம்! வினோ ஃபிட்னஸ் ஸ்டுடியோவிற்கு நல்வரவு.',
-          phonetic: firstName
-            ? `Vanakkam ${firstName}! Vino Fitness Studio-virkku nalvaravu.`
-            : 'Vanakkam! Vino Fitness Studio-virkku nalvaravu.',
-          english: firstName
-            ? `Welcome ${firstName} to Vino Fitness Studio!`
-            : 'Welcome to Vino Fitness Studio!',
-        });
-      }
-    }, 100);
+    setTimeout(() => playWelcomeAudio(memberName), 100);
     return;
   }
 
   // 2. Expired / Payment pending messages
   if (popup.isExpired || subtitle.includes('expired') || title.includes('expired')) {
     playChime('expired');
-    setTimeout(() => {
-      if (currentMode === AUDIO_MODES.ELEVEN_LABS) {
-        playExpiredAudio(memberName);
-      } else if (currentMode === AUDIO_MODES.ENGLISH) {
-        speakEnglishCue({
-          english: firstName
-            ? `Sorry ${firstName}, your membership has expired. Please contact reception.`
-            : 'Your membership has expired. Please contact reception to renew.',
-        });
-      } else {
-        // Tamil mode
-        speakVoiceCue({
-          tamil: firstName
-            ? `மன்னிக்கவும் ${firstName}, உங்கள் உறுப்பினர் காலம் முடிவடைந்துவிட்டது. தயவுசெய்து வரவேற்பறையை அணுகவும்.`
-            : 'உறுப்பினர் காலம் முடிவடைந்துவிட்டது. தயவுசெய்து வரவேற்பறையை அணுகவும்.',
-          phonetic: firstName
-            ? `Mannikkavum ${firstName}, ungal membership mudivadhaindhadhu. Reception-ai anugavum.`
-            : 'Membership mudivadhaindhadhu. Reception-ai anugavum.',
-          english: firstName
-            ? `${firstName}, your membership has expired. Please contact reception.`
-            : 'Membership expired. Please visit reception.',
-        });
-      }
-    }, 150);
+    setTimeout(() => playExpiredAudio(memberName), 150);
     return;
   }
 
   if (subtitle.includes('payment') || title.includes('payment') || subtitle.includes('pending')) {
     playChime('payment_pending');
-    setTimeout(() => {
-      if (currentMode === AUDIO_MODES.ENGLISH) {
-        speakEnglishCue({
-          english: firstName
-            ? `${firstName}, membership payment is pending. Please contact reception.`
-            : 'Membership payment pending. Please contact reception.',
-        });
-      } else {
-        speakVoiceCue({
-          tamil: 'கட்டணம் நிலுவையில் உள்ளது. தயவுசெய்து வரவேற்பறையை அணுகவும்.',
-          phonetic: 'Kattanam niluvaiyil ulladhu. Reception-ai anugavum.',
-          english: 'Membership payment pending. Please visit reception.',
-        });
-      }
-    }, 350);
     return;
   }
 
   // 3. Unknown Fingerprint or Sensor Errors
   if (subtitle.includes('not recognized') || subtitle.includes('no matching') || title.includes('unrecognized')) {
     playChime('unknown');
-    setTimeout(() => {
-      if (currentMode === AUDIO_MODES.ELEVEN_LABS) {
-        playFingerprintNotRecognizedAudio();
-      } else if (currentMode === AUDIO_MODES.ENGLISH) {
-        speakEnglishCue({
-          english: 'Fingerprint not recognized. Please scan again.',
-        });
-      } else {
-        // Tamil mode
-        speakVoiceCue({
-          tamil: 'கைரேகை பொருந்தவில்லை. தயவுசெய்து மீண்டும் வைக்கவும்.',
-          phonetic: 'Kairaigai porundhavillai. Meendum vaikkavum.',
-          english: 'Fingerprint not recognized. Please scan again.',
-        });
-      }
-    }, 150);
+    setTimeout(() => playFingerprintNotRecognizedAudio(), 150);
     return;
   }
 

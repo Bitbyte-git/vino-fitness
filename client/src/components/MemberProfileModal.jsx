@@ -70,6 +70,7 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
   const [membership, setMembership] = useState(currentMember.latestMembership || null);
   const [loadingMembership, setLoadingMembership] = useState(!currentMember.latestMembership);
   const fileInputRef = useRef(null);
+  const modalRef = useRef(null);
 
   // Form State for Admin Editing
   const [formData, setFormData] = useState({
@@ -85,7 +86,7 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
     weight: currentMember.weight || '',
     fitnessGoal: currentMember.fitnessGoal || 'general_fitness',
     exerciseExperience: currentMember.exerciseExperience || 'beginner',
-    registrationStatus: currentMember.registrationStatus || 'completed',
+    registrationStatus: currentMember.registrationStatus || 'active',
     membershipStatus: currentMember.membershipStatus || 'active',
     healthNotes: currentMember.healthNotes || '',
     physicalLimitations: currentMember.physicalLimitations || '',
@@ -108,7 +109,7 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
       weight: member.weight || '',
       fitnessGoal: member.fitnessGoal || 'general_fitness',
       exerciseExperience: member.exerciseExperience || 'beginner',
-      registrationStatus: member.registrationStatus || 'completed',
+      registrationStatus: member.registrationStatus || 'active',
       membershipStatus: member.membershipStatus || 'active',
       healthNotes: member.healthNotes || '',
       physicalLimitations: member.physicalLimitations || '',
@@ -266,7 +267,7 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
         if (e.target === e.currentTarget && !saving) onClose();
       }}
     >
-      <article className="member-profile-modal" style={{ maxWidth: '580px', width: 'min(580px, 94vw)', colorScheme: 'dark' }}>
+      <article ref={modalRef} className="member-profile-modal" style={{ maxWidth: '580px', width: 'min(580px, 94vw)', colorScheme: 'dark' }}>
         {/* Header Hero */}
         <header className="member-profile-hero">
           <button
@@ -465,8 +466,7 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                   <option value="weight_loss">Weight Loss</option>
                   <option value="muscle_gain">Muscle Gain</option>
                   <option value="strength">Strength & Conditioning</option>
-                  <option value="endurance">Endurance</option>
-                  <option value="mobility">Flexibility & Mobility</option>
+                  <option value="flexibility">Flexibility & Mobility</option>
                 </select>
               </label>
 
@@ -480,6 +480,7 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                   <option value="beginner">Beginner</option>
                   <option value="intermediate">Intermediate</option>
                   <option value="advanced">Advanced</option>
+                  <option value="not_applicable">Not Applicable</option>
                 </select>
               </label>
 
@@ -526,9 +527,11 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                       onChange={(e) => handleInputChange('registrationStatus', e.target.value)}
                       className="luxury-form-select"
                     >
-                      <option value="completed">Completed / Active</option>
-                      <option value="pending">Pending Registration</option>
+                      <option value="active">Active</option>
+                      <option value="pending_registration">Pending Registration</option>
+                      <option value="pending_payment">Pending Payment</option>
                       <option value="suspended">Suspended</option>
+                      <option value="inactive">Inactive</option>
                     </select>
                   </label>
                 </>
@@ -787,6 +790,7 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                     onClick={() => {
                       setIsEditing(true);
                       setSaveError('');
+                      modalRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >
                     <Edit3 size={13} />

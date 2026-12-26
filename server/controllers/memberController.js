@@ -288,9 +288,9 @@ exports.updateMember = async (req, res, next) => {
 
     if (req.user.role === 'admin' && req.body.registrationStatus) {
       member.registrationStatus = req.body.registrationStatus;
-      if (['completed', 'pending'].includes(req.body.registrationStatus)) {
+      if (['active', 'completed', 'pending', 'pending_registration', 'pending_payment', 'pending_biometric'].includes(req.body.registrationStatus)) {
         await User.updateOne({ _id: member.user }, { $set: { isActive: true } });
-      } else if (req.body.registrationStatus === 'suspended') {
+      } else if (['suspended', 'inactive'].includes(req.body.registrationStatus)) {
         await User.updateOne({ _id: member.user }, { $set: { isActive: false }, $unset: { refreshTokenHash: 1 } });
       }
     }
