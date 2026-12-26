@@ -109,7 +109,9 @@ exports.getAttendanceReport = async (req, res, next) => {
     }
 
     const attendance = await MemberAttendance.find(query)
-      .populate('member', 'memberId fullName')
+      .populate('member', 'memberId fullName mobileNumber')
+      .populate('trainer', 'trainerId fullName mobileNumber')
+      .populate('user', 'name email role')
       .sort({ attendanceDate: -1, checkInTime: -1 });
 
     const summary = {

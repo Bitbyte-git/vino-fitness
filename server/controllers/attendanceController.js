@@ -7,7 +7,7 @@ const MemberSlotAllocation = require('../models/MemberSlotAllocation');
 const GymOperatingHours = require('../models/GymOperatingHours');
 const SystemSetting = require('../models/SystemSetting');
 const { verifyFingerprint } = require('../services/biometricService');
-const { dateKeyAt, zonedMidnight, gymDayBounds } = require('../utils/gymDate');
+const { dateKeyAt, zonedMidnight, addCalendarDays, gymDayBounds } = require('../utils/gymDate');
 const { getSessionName, formatDuration, calculateDailySpending } = require('../utils/gymSession');
 const config = require('../config/env');
 const { autoCloseExpiredAttendance } = require('../services/attendanceAutoCheckout');
@@ -52,6 +52,109 @@ exports.getAttendance = async (req, res, next) => {
 
     if (sessionName && sessionName !== 'all') {
       query.sessionName = sessionName;
+    }
+
+    if (attendanceStatus === 'absent') {
+      if (personType && !['all', 'member'].includes(personType)) {
+        return res.status(200).json({ success: true, count: 0, data: [] });
+      }
+
+      const todayKey = dateKeyAt(new Date());
+      const startKey = startDate ? String(startDate).slice(0, 10) : (endDate ? String(endDate).slice(0, 10) : todayKey);
+      const endKey = endDate ? String(endDate).slice(0, 10) : startKey;
+
+      const dayKeys = [];
+      let cursor = endKey >= startKey ? endKey : startKey;
+      const floorKey = startKey <= endKey ? startKey : endKey;
+      while (cursor >= floorKey && dayKeys.length < 14) {
+        dayKeys.push(cursor);
+        cursor = addCalendarDays(cursor, -1);
+      }
+
+      const rangeStart = zonedMidnight(dayKeys[dayKeys.length - 1]);
+      const rangeEnd = zonedMidnight(addCalendarDays(dayKeys[0], 1));
+
+      const activeMemberships = await MemberMembership.find({
+        status: 'active',
+        startDate: { $lte: rangeEnd },
+        endDate: { $gte: rangeStart },
+      }).select('member').lean();
+
+      const activeMemberIds = [...new Set(activeMemberships.map(m => String(m.member)).filter(Boolean))];
+      if (activeMemberIds.length === 0) {
+        return res.status(200).json({ success: true, count: 0, data: [] });
+      }
+
+      const allocQuery = { status: 'active', member: { $in: activeMemberIds } };
+      if (memberId) allocQuery.member = memberId;
+
+      const allocations = await MemberSlotAllocation.find(allocQuery)
+        .populate('member', 'memberId fullName mobileNumber avatarInitials profilePicture')
+        .populate('timeSlot', 'name startTime endTime')
+        .lean();
+
+      const presentRecords = await MemberAttendance.find({
+        attendanceDate: { $gte: rangeStart, $lt: rangeEnd },
+        member: { $in: activeMemberIds },
+      }).select('member attendanceDate sessionName').lean();
+
+      const presentByDay = new Set();
+      const presentByDaySession = new Set();
+      for (const rec of presentRecords) {
+        if (!rec.member || !rec.attendanceDate) continue;
+        const dKey = dateKeyAt(new Date(rec.attendanceDate));
+        presentByDay.add(`${rec.member}_${dKey}`);
+        if (rec.sessionName) {
+          presentByDaySession.add(`${rec.member}_${dKey}_${rec.sessionName}`);
+        }
+      }
+
+      const slotToSession = (startTime = '06:00') => {
+        if (startTime < '12:00') return 'morning';
+        if (startTime < '16:00') return 'afternoon';
+        return 'evening';
+      };
+
+      const absentRows = [];
+      for (const dKey of dayKeys) {
+        const midnight = zonedMidnight(dKey);
+        for (const alloc of allocations) {
+          if (!alloc.member) continue;
+          const slotSession = slotToSession(alloc.timeSlot?.startTime);
+          if (sessionName && sessionName !== 'all' && slotSession !== sessionName) continue;
+
+          const mId = String(alloc.member._id);
+          const isPresent = sessionName && sessionName !== 'all'
+            ? presentByDaySession.has(`${mId}_${dKey}_${sessionName}`)
+            : presentByDay.has(`${mId}_${dKey}`);
+          if (isPresent) continue;
+
+          absentRows.push({
+            _id: `absent_${mId}_${dKey}`,
+            personType: 'member',
+            member: alloc.member,
+            personName: alloc.member.fullName,
+            personCode: alloc.member.memberId,
+            attendanceDate: midnight,
+            sessionName: slotSession,
+            checkInTime: null,
+            checkOutTime: null,
+            duration: 0,
+            attendanceStatus: 'absent',
+            deviceId: alloc.timeSlot
+              ? `${alloc.timeSlot.name} (${alloc.timeSlot.startTime}–${alloc.timeSlot.endTime})`
+              : 'Scheduled Slot',
+            slotAllocation: alloc,
+            isSyntheticAbsent: true,
+          });
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        count: absentRows.length,
+        data: absentRows,
+      });
     }
 
     if (attendanceStatus && attendanceStatus !== 'all') {

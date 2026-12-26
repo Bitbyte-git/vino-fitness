@@ -2213,6 +2213,12 @@ button.outline-btn:hover {
   color: rgba(255, 255, 255, 0.5) !important;
 }
 
+.studio-status-pill.absent {
+  background: rgba(239, 68, 68, 0.14) !important;
+  border: 1px solid rgba(239, 68, 68, 0.4) !important;
+  color: #f87171 !important;
+}
+
 /* Terminal / Scanner Hardware Pill */
 .terminal-device-pill {
   display: inline-flex !important;
@@ -3813,7 +3819,7 @@ button.outline-btn:hover {
   min-height: 60px !important;
 }
 
-/* Modal Footer - Ultra Compact & Slim */
+/* Modal Footer - Balanced Alignment */
 .member-profile-footer {
   position: relative !important;
   bottom: auto !important;
@@ -3821,22 +3827,22 @@ button.outline-btn:hover {
   display: flex !important;
   justify-content: space-between !important;
   align-items: center !important;
-  padding: 8px 18px !important;
-  min-height: 42px !important;
-  height: 42px !important;
+  padding: 12px 20px !important;
+  min-height: 56px !important;
+  height: auto !important;
   border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
   background: #0d120f !important;
-  gap: 10px !important;
+  gap: 12px !important;
   flex-wrap: nowrap !important;
   z-index: 10 !important;
 }
 
 .footer-role-notice {
-  font-size: 0.68rem !important;
-  color: rgba(255, 255, 255, 0.4) !important;
+  font-size: 0.72rem !important;
+  color: rgba(255, 255, 255, 0.48) !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 5px !important;
+  gap: 6px !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
@@ -3845,7 +3851,7 @@ button.outline-btn:hover {
 .footer-action-buttons {
   display: flex !important;
   align-items: center !important;
-  gap: 8px !important;
+  gap: 10px !important;
   margin-left: auto !important;
   flex-shrink: 0 !important;
 }
@@ -3854,18 +3860,23 @@ button.outline-btn:hover {
 .cancel-edit-btn {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 5px !important;
-  padding: 4px 12px !important;
-  border-radius: 8px !important;
-  font-size: 0.74rem !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 0 14px !important;
+  border-radius: 9px !important;
+  font-size: 0.76rem !important;
   font-weight: 700 !important;
   color: #f5f5f7 !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
-  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
   transition: all 0.2s ease !important;
   cursor: pointer !important;
-  height: 30px !important;
+  height: 36px !important;
+  min-height: 36px !important;
   line-height: 1 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
 }
 
 .edit-member-btn:hover,
@@ -3882,13 +3893,16 @@ button.outline-btn:hover {
   align-items: center !important;
   justify-content: center !important;
   gap: 6px !important;
-  padding: 4px 16px !important;
-  border-radius: 8px !important;
-  font-size: 0.76rem !important;
+  padding: 0 18px !important;
+  border-radius: 9px !important;
+  font-size: 0.78rem !important;
   font-weight: 800 !important;
-  height: 30px !important;
-  min-height: 30px !important;
+  height: 36px !important;
+  min-height: 36px !important;
   line-height: 1 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
 }
 
 @media (max-width: 600px) {

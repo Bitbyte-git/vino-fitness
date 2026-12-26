@@ -675,10 +675,61 @@ export default function Operations({ section, user, query = '' }) {
     finally { setBusy(false); }
   };
   const exportRows = () => {
-    const keys = columns;
-    const csv = [keys.map(key => csvCell(label(key, section))).join(','), ...visible.map(row => keys.map(key => csvCell(valueText(row[key], key, section))).join(','))].join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a'); a.href = url; a.download = `vinofitness-${section}.csv`; a.click(); URL.revokeObjectURL(url);
+    const isAttendanceExport = section === 'attendance' || (section === 'reports' && reportType === 'attendance');
+    let csv;
+    if (isAttendanceExport) {
+      const headers = [
+        'S. No', 'Member ID', 'Attendee', 'Phone', 'Session',
+        'In Date', 'In Time', 'In Time Stamp',
+        'Out Date', 'Out Time', 'Out Time Stamp',
+        'Gym Time', 'Studio Status', 'Terminal / Scanner',
+      ];
+      const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+      const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }) : '—';
+      const fmtStamp = (iso) => iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }) : '—';
+
+      const dataLines = visible.map((row, idx) => {
+        const pType = row.personType || (row.trainer ? 'trainer' : row.user ? 'reception' : 'member');
+        let attendee, memberId, phone;
+        if (pType === 'trainer' && row.trainer) {
+          attendee = row.trainer.fullName || row.personName || 'Trainer';
+          memberId = row.trainer.trainerId || row.personCode || '—';
+          phone = row.trainer.mobileNumber || '—';
+        } else if (pType === 'reception' && row.user) {
+          attendee = row.user.name || row.user.email?.split('@')[0] || row.personName || 'Staff';
+          memberId = row.personCode || 'STAFF';
+          phone = row.user.email || '—';
+        } else {
+          attendee = row.member?.fullName || (typeof row.member === 'string' ? row.member : row.personName || 'Unknown member');
+          memberId = row.member?.memberId || row.personCode || '—';
+          phone = row.member?.mobileNumber || '—';
+        }
+
+        const cells = [
+          idx + 1,
+          memberId,
+          attendee,
+          phone,
+          row.sessionName || '—',
+          fmtDate(row.checkInTime),
+          fmtTime(row.checkInTime),
+          fmtStamp(row.checkInTime),
+          fmtDate(row.checkOutTime),
+          fmtTime(row.checkOutTime),
+          fmtStamp(row.checkOutTime),
+          valueText(row.duration, 'duration', 'attendance'),
+          row.attendanceStatus || '—',
+          row.deviceId || '—',
+        ];
+        return cells.map(csvCell).join(',');
+      });
+      csv = [headers.map(csvCell).join(','), ...dataLines].join('\r\n');
+    } else {
+      const keys = columns;
+      csv = [keys.map(key => csvCell(label(key, section))).join(','), ...visible.map(row => keys.map(key => csvCell(valueText(row[key], key, section))).join(','))].join('\r\n');
+    }
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = section === 'reports' ? `vinofitness-reports-${reportType}.csv` : `vinofitness-${section}.csv`; a.click(); URL.revokeObjectURL(url);
   };
   let visible = rows.filter(row => JSON.stringify(row).toLowerCase().includes(query.toLowerCase()));
   if (section === 'attendance' && attendanceTab === 'active') {
@@ -1285,7 +1336,18 @@ export default function Operations({ section, user, query = '' }) {
         );
       }
       if (key === 'checkInTime') {
-        if (!value) return <span className="text-muted">—</span>;
+        if (!value) {
+          if (row.attendanceStatus === 'absent' && row.attendanceDate) {
+            const d = new Date(row.attendanceDate);
+            return (
+              <div className="attendance-clock-cell">
+                <span className="clock-digits text-muted">Not Checked In</span>
+                <small className="clock-calendar">{d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</small>
+              </div>
+            );
+          }
+          return <span className="text-muted">—</span>;
+        }
         const d = new Date(value);
         return (
           <div className="attendance-clock-cell">
@@ -1336,6 +1398,14 @@ export default function Operations({ section, user, query = '' }) {
         );
       }
       if (key === 'attendanceStatus') {
+        if (row.attendanceStatus === 'absent') {
+          return (
+            <span className="studio-status-pill absent">
+              <span className="status-signal-dot" />
+              <span>ABSENT</span>
+            </span>
+          );
+        }
         const isOpen = Boolean(row.sessionOpen || (!row.checkOutTime && row.attendanceStatus === 'present'));
         return (
           <span className={`studio-status-pill ${isOpen ? 'active-studio' : 'completed'}`}>
