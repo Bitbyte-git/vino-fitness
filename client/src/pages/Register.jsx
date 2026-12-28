@@ -1853,7 +1853,7 @@ export default function Register() {
                 ))}
               </div>
             </div>
-            <div className="plan-selected-bar-total" style={{ minWidth: '220px', textAlign: 'right' }}>
+            <div className="plan-selected-bar-total">
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.72)' }}>
                 <span>Membership Cost</span>
                 <span>₹{totalPlanPrice.toLocaleString('en-IN')}</span>
