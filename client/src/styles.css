@@ -17776,4 +17776,108 @@ svg.icon-danger {
     box-sizing: border-box !important;
     font-size: 16px !important; /* Prevents iOS Safari auto-zoom */
   }
+
+  /* Review Step — Clean Mobile Alignment */
+  .registration-page .review-step,
+  .registration-page .review-cards-grid,
+  .registration-page .review-card,
+  .registration-page .review-receipt-summary {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .registration-page .review-card,
+  .registration-page .review-receipt-summary {
+    padding: 16px 14px !important;
+  }
+
+  .registration-page .review-card-head {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    margin-bottom: 12px !important;
+  }
+
+  .registration-page .review-profile-pic-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    min-width: 0 !important;
+  }
+
+  .registration-page .review-profile-pic-row > div {
+    min-width: 0 !important;
+    flex: 1 !important;
+  }
+
+  .registration-page .review-profile-name {
+    word-break: break-word !important;
+  }
+
+  .registration-page .review-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 2px !important;
+    padding: 6px 0 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  }
+
+  .registration-page .review-row:last-child {
+    border-bottom: none;
+  }
+
+  .registration-page .review-value {
+    text-align: left !important;
+    width: 100% !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .registration-page .review-stats-chips {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .registration-page .plan-summary-box,
+  .registration-page .review-card-plan .plan-banner {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+  }
+
+  .registration-page .plan-price-wrap {
+    align-items: flex-start !important;
+    text-align: left !important;
+  }
+
+  .registration-page .receipt-head {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+  }
+
+  .registration-page .receipt-line {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    font-size: 13px !important;
+  }
+
+  .registration-page .receipt-line > span:last-child,
+  .registration-page .receipt-line > strong:last-child {
+    flex-shrink: 0 !important;
+    text-align: right !important;
+  }
+
+  .registration-page .receipt-total {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+  }
+
+  .registration-page .receipt-price-total {
+    font-size: 20px !important;
+  }
 }
