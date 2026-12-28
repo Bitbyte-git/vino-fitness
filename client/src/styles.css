@@ -17839,16 +17839,51 @@ svg.icon-danger {
     gap: 8px !important;
   }
 
-  .registration-page .plan-summary-box,
-  .registration-page .review-card-plan .plan-banner {
+  .registration-page .review-step {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+  }
+
+  .registration-page .review-plan-banner {
     flex-direction: column !important;
     align-items: flex-start !important;
-    gap: 8px !important;
+    gap: 10px !important;
+    padding: 14px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .registration-page .plan-name-wrap {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .registration-page .plan-name-wrap h3 {
+    font-size: 20px !important;
+    line-height: 1.2 !important;
+    word-break: break-word !important;
   }
 
   .registration-page .plan-price-wrap {
-    align-items: flex-start !important;
+    display: flex !important;
+    align-items: baseline !important;
+    justify-content: space-between !important;
+    width: 100% !important;
     text-align: left !important;
+    padding-top: 8px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+
+  .registration-page .price-tag {
+    font-size: 24px !important;
+  }
+
+  .registration-page .review-slot-pill {
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    line-height: 1.35 !important;
   }
 
   .registration-page .receipt-head {
@@ -17861,23 +17896,33 @@ svg.icon-danger {
     display: flex !important;
     justify-content: space-between !important;
     align-items: flex-start !important;
-    gap: 10px !important;
+    gap: 12px !important;
     font-size: 13px !important;
+  }
+
+  .registration-page .receipt-line > span:first-child,
+  .registration-page .receipt-line > div:first-child {
+    min-width: 0 !important;
+    flex: 1 !important;
+    overflow-wrap: break-word !important;
   }
 
   .registration-page .receipt-line > span:last-child,
   .registration-page .receipt-line > strong:last-child {
     flex-shrink: 0 !important;
     text-align: right !important;
+    white-space: nowrap !important;
   }
 
   .registration-page .receipt-total {
     flex-direction: row !important;
     align-items: center !important;
     justify-content: space-between !important;
+    gap: 12px !important;
   }
 
   .registration-page .receipt-price-total {
-    font-size: 20px !important;
+    font-size: 22px !important;
+    flex-shrink: 0 !important;
   }
 }
