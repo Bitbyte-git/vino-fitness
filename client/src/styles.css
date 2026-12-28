@@ -11532,19 +11532,23 @@ svg.icon-danger {
   .member-shell .workspace>header .top-actions {
     width: 100%;
     display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: nowrap;
   }
 
   .member-shell .workspace>header .top-actions label {
-    flex: 1 1 180px;
+    flex: 1 1 auto;
     min-width: 0;
+    height: 42px;
   }
 
   .member-shell .workspace>header .top-actions .lime-btn {
-    padding: 10px 14px;
-    font-size: 13px;
+    padding: 0 14px;
+    height: 42px;
+    font-size: 12.5px;
     white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .member-shell .welcome {
@@ -11643,13 +11647,11 @@ svg.icon-danger {
     bottom: 0;
     z-index: 45;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
-    background: rgba(11, 14, 11, 0.94);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    border-top: 1px solid rgba(201, 255, 24, 0.16);
+    background: #0d100c;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
   }
 
   .member-mobile-nav button {
@@ -11658,15 +11660,23 @@ svg.icon-danger {
     align-items: center;
     justify-content: center;
     gap: 4px;
-    padding: 6px 4px;
+    min-width: 0;
+    padding: 6px 2px;
     border: none;
     border-radius: 10px;
     background: transparent;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 600;
     cursor: pointer;
     transition: color 0.15s ease, background 0.15s ease;
+  }
+
+  .member-mobile-nav button span {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .member-mobile-nav button.active {
