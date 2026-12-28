@@ -818,10 +818,14 @@ button.outline-btn:hover {
   text-align: left !important;
 }
 
+.table-card th:first-child {
+  text-align: center !important;
+}
+
 .table-card th:last-child {
-  text-align: right !important;
+  text-align: center !important;
   padding-right: 20px !important;
-  min-width: 380px !important;
+  min-width: 0 !important;
   width: 1% !important;
 }
 
@@ -2723,20 +2727,28 @@ button.outline-btn:hover {
 
 /* Plan Cell & Badges */
 .luxury-plan-cell {
-  display: inline-flex !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
   align-items: center !important;
-  gap: 8px !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  max-width: 100% !important;
 }
 
 .luxury-plan-badge {
   font-weight: 700 !important;
   color: #ffffff !important;
   font-size: 0.88rem !important;
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+  line-height: 1.35 !important;
 }
 
 .luxury-duration-pill {
   display: inline-flex !important;
   align-items: center !important;
+  flex-shrink: 0 !important;
   padding: 3px 9px !important;
   border-radius: 6px !important;
   background: rgba(212, 255, 0, 0.08) !important;
@@ -2751,8 +2763,9 @@ button.outline-btn:hover {
   display: inline-flex !important;
   align-items: center !important;
   gap: 5px !important;
-  padding: 4px 10px !important;
+  padding: 5px 12px !important;
   border-radius: 8px !important;
+  white-space: nowrap !important;
   background: rgba(255, 107, 114, 0.12) !important;
   border: 1px solid rgba(255, 107, 114, 0.35) !important;
   color: #ff858b !important;
@@ -4113,4 +4126,207 @@ button.outline-btn:hover {
   min-width: 0 !important;
   width: 100% !important;
   justify-content: flex-end !important;
+}
+
+/* Remove number input spinner arrows across the app */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Payment Receipt WhatsApp & PDF Delivery Bar */
+.receipt-delivery-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.receipt-delivery-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.receipt-delivery-label {
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 500;
+}
+
+.whatsapp-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.whatsapp-status-badge.sent {
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+.whatsapp-status-badge.failed {
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.receipt-delivery-date,
+.receipt-delivery-recipient {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+}
+
+.receipt-delivery-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.receipt-pdf-download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.whatsapp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(37, 211, 102, 0.45);
+  background: rgba(37, 211, 102, 0.16);
+  color: #4ade80;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.whatsapp-btn:hover:not(:disabled) {
+  background: rgba(37, 211, 102, 0.26);
+  border-color: rgba(37, 211, 102, 0.7);
+}
+
+.whatsapp-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.receipt-phone-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e5e7eb;
+  cursor: pointer;
+}
+
+.receipt-phone-edit-btn:hover {
+  border-color: rgba(198, 255, 0, 0.45);
+  color: #c6ff00;
+}
+
+.receipt-feedback-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #4ade80;
+}
+
+.receipt-feedback-alert.error {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #f87171;
+}
+
+.receipt-feedback-close {
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.receipt-phone-dialog {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(198, 255, 0, 0.28);
+}
+
+.receipt-phone-box h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.receipt-phone-box p {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.receipt-phone-input {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.receipt-phone-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Ensure Membership Plan header & cell are cleanly centered */
+.table-card th:first-child,
+.table-card td:first-child {
+  text-align: center !important;
+}
+
+.luxury-plan-cell {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+}
+
+.luxury-plan-badge {
+  text-align: center !important;
 }

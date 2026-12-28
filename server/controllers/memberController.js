@@ -2,6 +2,16 @@ const MemberProfile = require('../models/MemberProfile');
 const User = require('../models/User');
 const BiometricEnrollment = require('../models/BiometricEnrollment');
 const MemberMembership = require('../models/MemberMembership');
+const MembershipPlan = require('../models/MembershipPlan');
+const GymTimeSlot = require('../models/GymTimeSlot');
+const TrainerProfile = require('../models/TrainerProfile');
+const TrainerClientAllocation = require('../models/TrainerClientAllocation');
+const MemberSlotAllocation = require('../models/MemberSlotAllocation');
+const Payment = require('../models/Payment');
+const crypto = require('crypto');
+const { generateMemberId } = require('../services/memberService');
+const { addMonthsClamped } = require('../utils/date');
+const { initializeMembershipCredits } = require('../utils/membershipCredits');
 const cloudinaryService = require('../services/cloudinaryService');
 
 const memberEditableFields = [
@@ -330,6 +340,236 @@ exports.deleteMember = async (req, res, next) => {
     res.status(200).json({
       success: true,
       data: { memberId: member.memberId, registrationStatus: member.registrationStatus },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Add old / existing member directly by Admin (with custom subscription period, payment date, admission fee, part/full payment & comments)
+// @route   POST /api/members/legacy
+// @access  Private (Admin)
+exports.createLegacyMember = async (req, res, next) => {
+  try {
+    const {
+      email,
+      password,
+      fullName,
+      dateOfBirth,
+      gender,
+      mobileNumber,
+      address,
+      addressDetails,
+      emergencyContactName,
+      emergencyContactPhone,
+      height,
+      weight,
+      fitnessGoal,
+      exerciseExperience,
+      previousDiseases,
+      recentOperations,
+      healthNotes,
+      physicalLimitations,
+      planId,
+      slotId,
+      trainerId,
+      startDate,
+      endDate,
+      admissionFee = 0,
+      totalAmount,
+      amountPaid = 0,
+      paymentMethod = 'cash',
+      paymentDate,
+      notes,
+    } = req.body;
+
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const cleanName = String(fullName || '').trim();
+    const cleanPhone = String(mobileNumber || '').trim();
+    const cleanEmgName = String(emergencyContactName || '').trim();
+    const cleanEmgPhone = String(emergencyContactPhone || '').trim();
+    const dob = new Date(dateOfBirth);
+
+    if (!/^\S+@\S+\.\S+$/.test(normalizedEmail) || typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ success: false, error: 'Valid email and password (at least 8 characters) are required.' });
+    }
+    if (!cleanName || Number.isNaN(dob.getTime()) || !['male', 'female', 'other'].includes(gender) ||
+        !/^\d{10}$/.test(cleanPhone) || !cleanEmgName || !/^\d{10}$/.test(cleanEmgPhone)) {
+      return res.status(400).json({ success: false, error: 'Provide valid personal details, gender, and 10-digit mobile/emergency contact numbers.' });
+    }
+    if (!Number.isFinite(Number(height)) || Number(height) <= 0 || !Number.isFinite(Number(weight)) || Number(weight) <= 0 || !fitnessGoal) {
+      return res.status(400).json({ success: false, error: 'Valid height, weight, and fitness goal are required.' });
+    }
+    if (!planId || !slotId) {
+      return res.status(400).json({ success: false, error: 'Membership plan and time slot are required.' });
+    }
+    if (!['cash', 'upi', 'card', 'online_gateway'].includes(paymentMethod)) {
+      return res.status(400).json({ success: false, error: 'Invalid payment method.' });
+    }
+
+    const existingUser = await User.exists({ email: normalizedEmail });
+    if (existingUser) {
+      return res.status(409).json({ success: false, error: 'A user with this email already exists.' });
+    }
+
+    const plan = await MembershipPlan.findById(planId);
+    if (!plan) {
+      return res.status(404).json({ success: false, error: 'Selected membership plan not found.' });
+    }
+    const slot = await GymTimeSlot.findById(slotId);
+    if (!slot) {
+      return res.status(404).json({ success: false, error: 'Selected time slot not found.' });
+    }
+    if (trainerId) {
+      const trainerExists = await TrainerProfile.exists({ _id: trainerId });
+      if (!trainerExists) {
+        return res.status(404).json({ success: false, error: 'Selected trainer not found.' });
+      }
+    }
+
+    const effectivePaymentDate = paymentDate ? new Date(paymentDate) : (startDate ? new Date(startDate) : new Date());
+    const subStart = startDate ? new Date(startDate) : effectivePaymentDate;
+    const subEnd = endDate ? new Date(endDate) : addMonthsClamped(subStart, plan.duration || 1);
+    if (Number.isNaN(effectivePaymentDate.getTime()) || Number.isNaN(subStart.getTime()) || Number.isNaN(subEnd.getTime()) || subEnd <= subStart) {
+      return res.status(400).json({ success: false, error: 'Provide valid payment date and subscription start/end dates (end date must be after start date).' });
+    }
+
+    const parsedAdmissionFee = Math.max(0, Number(admissionFee) || 0);
+    const computedTotal = totalAmount !== undefined && totalAmount !== ''
+      ? Math.max(0, Number(totalAmount))
+      : Math.round((Number(plan.price || 0) + parsedAdmissionFee) * 100) / 100;
+    const paid = Math.max(0, Math.min(computedTotal, Number(amountPaid) || 0));
+    const pending = Math.max(0, Math.round((computedTotal - paid) * 100) / 100);
+    const paymentStatus = pending === 0 ? 'paid' : (paid > 0 ? 'partial' : 'pending');
+    const isExpired = subEnd < new Date();
+    const membershipStatus = isExpired ? 'expired' : 'active';
+
+    const session = await User.startSession();
+    let created;
+    try {
+      await session.withTransaction(async () => {
+        const [user] = await User.create([{
+          email: normalizedEmail,
+          password,
+          role: 'member',
+          isActive: true,
+        }], { session });
+
+        const memberCode = await generateMemberId(session);
+        const [member] = await MemberProfile.create([{
+          user: user._id,
+          memberId: memberCode,
+          fullName: cleanName,
+          dateOfBirth: dob,
+          gender,
+          mobileNumber: cleanPhone,
+          address: address ? String(address).trim() : '',
+          addressDetails: addressDetails || undefined,
+          emergencyContactName: cleanEmgName,
+          emergencyContactPhone: cleanEmgPhone,
+          height: Number(height),
+          weight: Number(weight),
+          fitnessGoal,
+          exerciseExperience: exerciseExperience || 'not_applicable',
+          previousDiseases: previousDiseases || 'none',
+          recentOperations: recentOperations || 'none',
+          healthNotes,
+          physicalLimitations,
+          healthConsentAt: new Date(),
+          registrationStatus: 'active',
+          membershipStatus: isExpired ? 'expired' : 'active',
+        }], { session });
+
+        const credits = initializeMembershipCredits(subStart, subEnd);
+        const [membership] = await MemberMembership.create([{
+          member: member._id,
+          membershipPlan: plan._id,
+          packagePlans: [plan._id],
+          startDate: subStart,
+          endDate: subEnd,
+          ...credits,
+          status: membershipStatus,
+          paymentStatus,
+          action: 'new_membership',
+          requestedSlot: slot._id,
+          requestedTrainer: trainerId || undefined,
+          admissionFee: parsedAdmissionFee,
+          totalAmount: computedTotal,
+          amountPaid: paid,
+          pendingAmount: pending,
+          lastPaymentDate: paid > 0 ? effectivePaymentDate : undefined,
+        }], { session });
+
+        let paymentDoc = null;
+        const transactionId = `TXN${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
+        if (paid > 0) {
+          [paymentDoc] = await Payment.create([{
+            member: member._id,
+            membership: membership._id,
+            transactionId,
+            idempotencyKey: `legacy-${member._id}-${Date.now()}`,
+            amount: paid,
+            paymentMethod,
+            paymentStatus: 'completed',
+            paymentDate: effectivePaymentDate,
+            action: 'new_membership',
+            notes: notes || `Legacy member entry (Plan: ${plan.name}${parsedAdmissionFee > 0 ? `, Admission Fee: ₹${parsedAdmissionFee}` : ''})`,
+            processedBy: req.user.id,
+          }], { session });
+        } else if (pending > 0) {
+          [paymentDoc] = await Payment.create([{
+            member: member._id,
+            membership: membership._id,
+            transactionId,
+            amount: pending,
+            paymentMethod,
+            paymentStatus: 'pending',
+            paymentDate: effectivePaymentDate,
+            action: 'new_membership',
+            notes: notes || `Legacy member pending balance (Plan: ${plan.name})`,
+            processedBy: req.user.id,
+          }], { session });
+        }
+
+        await MemberSlotAllocation.create([{
+          member: member._id,
+          timeSlot: slot._id,
+          membership: membership._id,
+          startDate: subStart,
+          endDate: subEnd,
+          status: isExpired ? 'expired' : 'active',
+          allocatedBy: req.user.id,
+        }], { session });
+
+        if (!isExpired && slot.status === 'active') {
+          await GymTimeSlot.updateOne(
+            { _id: slot._id, $expr: { $lt: ['$currentCapacity', '$maxCapacity'] } },
+            { $inc: { currentCapacity: 1 } },
+            { session }
+          );
+        }
+
+        if (trainerId && !isExpired) {
+          await TrainerClientAllocation.create([{
+            member: member._id,
+            trainer: trainerId,
+            startDate: subStart,
+            endDate: subEnd,
+            status: 'active',
+            allocatedBy: req.user.id,
+          }], { session });
+        }
+
+        created = { member, membership, payment: paymentDoc };
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    res.status(201).json({
+      success: true,
+      message: `Old member ${created.member.fullName} (${created.member.memberId}) added successfully.`,
+      data: created,
     });
   } catch (error) {
     next(error);

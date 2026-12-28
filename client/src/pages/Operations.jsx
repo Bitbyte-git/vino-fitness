@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services';
 import { CalendarDays, Loader2, Plus, RefreshCw, Download, Fingerprint, SlidersHorizontal, RotateCcw, Search, X, CheckCircle2, AlertCircle, CreditCard, LogOut, Clock, Clock3, Target, Flame, UserRound, Edit3, AlertTriangle, ChevronDown, Award, Dumbbell, MapPin, Phone, Mail, ShieldCheck, Sparkles, HeartPulse, User, Calendar, Bell, ChevronRight, Check, ArrowRight } from 'lucide-react';
-import { openRazorpayCheckout } from '../services/razorpay';
 import PaymentReceipt from '../components/PaymentReceipt';
 import MemberProfileModal from '../components/MemberProfileModal';
 import MemberFingerprintModal from '../components/MemberFingerprintModal';
@@ -602,7 +601,14 @@ export default function Operations({ section, user, query = '' }) {
         if (body.checkOutTime) body.checkOutTime = new Date(body.checkOutTime).toISOString();
         else body.checkOutTime = null;
       }
-      if (action.url === '/payments') { body.paymentMethod = 'cash'; body.cashReceived = Boolean(values.cashReceived); }
+      if (action.url === '/payments') {
+        if (values.memberId) body.memberId = values.memberId;
+        if (values.membershipId) body.membershipId = values.membershipId;
+        delete body.memberDisplay;
+        delete body.membershipDisplay;
+        body.paymentMethod = body.paymentMethod || 'cash';
+        body.cashReceived = Boolean(values.cashReceived);
+      }
       if (values.slotId) {
         const chosenSlot = (choices.slots || []).find(s => s._id === values.slotId);
         if (chosenSlot && chosenSlot.maxCapacity > 0 && chosenSlot.currentCapacity >= chosenSlot.maxCapacity) {
@@ -644,17 +650,6 @@ export default function Operations({ section, user, query = '' }) {
         });
       }
     }
-    finally { setBusy(false); }
-  };
-  const payOnline = async row => {
-    setBusy(true); setError('');
-    try {
-      const response = await api.post('/payments/razorpay/checkout', { membershipId: row._id });
-      if (response.data.data.completed) { setRevision(value => value + 1); return; }
-      const payment = await openRazorpayCheckout(response.data.data);
-      await api.post('/payments/razorpay/verify', { membershipId: row._id, ...payment });
-      setRevision(value => value + 1);
-    } catch (err) { setError(err.response?.data?.error || err.message || 'Unable to complete Razorpay payment'); }
     finally { setBusy(false); }
   };
   const openReceipt = async row => {
@@ -879,11 +874,31 @@ export default function Operations({ section, user, query = '' }) {
     }
     if (['memberships', 'membership'].includes(section)) {
       if (staff && row.pendingAmount > 0) {
-        add('Record cash received', 'post', '/payments', [member, field('membershipId', 'Membership', 'memberships'), field('amount', 'Cash amount (INR)', 'number'), field('cashReceived', 'I confirm cash has been physically received', 'checkbox')], { memberId: row.member?._id || row.member, membershipId: row._id, amount: row.pendingAmount });
-        add('Cancel online checkout', 'post', '/payments/razorpay/cancel', [field('membershipId', 'Membership', 'memberships')], { membershipId: row._id });
+        add(
+          'Record payment',
+          'post',
+          '/payments',
+          [
+            field('memberDisplay', 'Member', 'readonly'),
+            field('membershipDisplay', 'Membership / Balance', 'readonly'),
+            field('paymentMethod', 'Payment method', 'select', ['cash', 'upi', 'card']),
+            field('amount', 'Amount (INR — part or full)', 'number'),
+            { ...field('paymentDate', 'Payment date', 'date'), optional: true },
+            { ...field('notes', 'Comments / payment reference'), optional: true },
+            field('cashReceived', 'I confirm payment has been received', 'checkbox'),
+          ],
+          {
+            memberId: row.member?._id || row.member,
+            membershipId: row._id,
+            memberDisplay: row.member?.fullName || row.memberName || 'Member',
+            membershipDisplay: `${row.membershipPlan?.name || 'Membership'} · INR ${row.pendingAmount} due`,
+            paymentMethod: 'cash',
+            amount: row.pendingAmount,
+            paymentDate: new Date().toISOString().slice(0, 10),
+          }
+        );
         if (row.status === 'pending') add('Change requested slot / trainer', 'patch', `/memberships/${row._id}/selection`, [slot, field('trainerId', 'Trainer (leave blank for none)', 'trainers', true)]);
       }
-      if (user.role === 'member' && row.pendingAmount > 0) buttons.push(<button className="lime-btn" disabled={busy} key="razorpay" onClick={() => payOnline(row)}>Pay with Razorpay</button>);
       if (user.role === 'member' && row.status === 'pending') {
         add('Change slot', 'patch', `/memberships/${row._id}/selection`, [slot, field('trainerId', 'Trainer (leave blank for none)', 'trainers', true)]);
       }
@@ -924,6 +939,37 @@ export default function Operations({ section, user, query = '' }) {
       }
     }
     if (section === 'payments') {
+      const hasPayableBalance = row.paymentStatus === 'pending' ||
+        (row.paymentStatus === 'refunded' && Number(row.membership?.pendingAmount ?? row.amount ?? 0) > 0);
+      if (staff && hasPayableBalance && (row.membership?._id || row.membership)) {
+        const dueAmt = row.paymentStatus === 'refunded'
+          ? Number(row.membership?.pendingAmount ?? row.amount)
+          : row.amount;
+        add(
+          'Record payment',
+          'post',
+          '/payments',
+          [
+            field('memberDisplay', 'Member', 'readonly'),
+            field('membershipDisplay', 'Membership / Balance', 'readonly'),
+            field('paymentMethod', 'Payment method', 'select', ['cash', 'upi', 'card']),
+            field('amount', 'Amount (INR — part or full)', 'number'),
+            { ...field('paymentDate', 'Payment date', 'date'), optional: true },
+            { ...field('notes', 'Comments / payment reference'), optional: true },
+            field('cashReceived', 'I confirm payment has been received', 'checkbox'),
+          ],
+          {
+            memberId: row.member?._id || row.member,
+            membershipId: row.membership?._id || row.membership,
+            memberDisplay: row.member?.fullName || row.memberName || 'Member',
+            membershipDisplay: `${row.membership?.membershipPlan?.name || 'Pending Payment'} · INR ${dueAmt} due`,
+            paymentMethod: ['cash', 'upi', 'card'].includes(row.paymentMethod) ? row.paymentMethod : 'cash',
+            amount: dueAmt,
+            paymentDate: new Date().toISOString().slice(0, 10),
+            notes: row.paymentStatus === 'refunded' ? '' : (row.notes || ''),
+          }
+        );
+      }
       if (row.paymentStatus === 'completed' || row.paymentStatus === 'refunded') {
         buttons.push(<button className="outline-btn" key="receipt" disabled={busy} onClick={() => openReceipt(row)}>Receipt</button>);
         if (staff) {
@@ -940,8 +986,9 @@ export default function Operations({ section, user, query = '' }) {
           );
         }
       }
-      if (isAdmin && row.paymentStatus === 'completed' && row.paymentMethod === 'online_gateway') add('Refund online', 'post', `/payments/${row._id}/refund`, [field('reason', 'Refund reason')]);
-      if (isAdmin && row.paymentStatus === 'completed' && row.paymentMethod === 'cash') add('Refund cash', 'post', `/payments/${row._id}/refund`, [field('reason', 'Refund reason'), field('cashRefunded', 'I confirm cash has been returned', 'checkbox')]);
+      if (isAdmin && row.paymentStatus === 'completed' && ['cash', 'upi', 'card'].includes(row.paymentMethod)) {
+        add('Refund payment', 'post', `/payments/${row._id}/refund`, [field('reason', 'Refund reason'), field('cashRefunded', 'I confirm refund has been returned', 'checkbox')]);
+      }
     }
     if (section === 'allocations' && staff && row.status === 'active') {
       add('Reassign', 'put', `/trainer-allocations/${row._id}/reassign`, [field('newTrainerId', 'New trainer', 'trainers')]);
@@ -1024,7 +1071,7 @@ export default function Operations({ section, user, query = '' }) {
   };
   const paymentMetrics = section === 'payments' ? {
     collected: visible.filter(row => row.paymentStatus === 'completed').reduce((sum, row) => sum + Number(row.amount || 0), 0),
-    online: visible.filter(row => row.paymentStatus === 'completed' && row.paymentMethod === 'online_gateway').reduce((sum, row) => sum + Number(row.amount || 0), 0),
+    upiCard: visible.filter(row => row.paymentStatus === 'completed' && ['upi', 'card', 'online_gateway'].includes(row.paymentMethod)).reduce((sum, row) => sum + Number(row.amount || 0), 0),
     cash: visible.filter(row => row.paymentStatus === 'completed' && row.paymentMethod === 'cash').reduce((sum, row) => sum + Number(row.amount || 0), 0),
     refunded: visible.filter(row => row.paymentStatus === 'refunded').reduce((sum, row) => sum + Number(row.amount || 0), 0),
   } : null;
@@ -1267,7 +1314,17 @@ export default function Operations({ section, user, query = '' }) {
       return <span className="txn-id-text">{value}</span>;
     }
     if (section === 'payments' && key === 'amount') {
-      return <strong className="luxury-currency-amount">₹{Number(value || 0).toLocaleString('en-IN')}</strong>;
+      const pendingBal = Number(row.membership?.pendingAmount || 0);
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+          <strong className="luxury-currency-amount">₹{Number(value || 0).toLocaleString('en-IN')}</strong>
+          {pendingBal > 0 && row.paymentStatus !== 'pending' && (
+            <small style={{ color: '#fbbf24', fontSize: '11px', fontWeight: 600 }}>
+              Bal: ₹{pendingBal.toLocaleString('en-IN')} due
+            </small>
+          )}
+        </div>
+      );
     }
     if (key === 'paymentMethod') {
       const method = String(value || '').toLowerCase();
@@ -2138,7 +2195,7 @@ export default function Operations({ section, user, query = '' }) {
     )}
     {paymentMetrics && <section className="payment-summary-grid">
       <article><span>Total collected</span><strong>{valueText(paymentMetrics.collected, 'amount')}</strong><small>{visible.length} transactions shown</small></article>
-      <article><span>Razorpay</span><strong>{valueText(paymentMetrics.online, 'amount')}</strong><small>Completed online payments</small></article>
+      <article><span>UPI / Card</span><strong>{valueText(paymentMetrics.upiCard, 'amount')}</strong><small>Completed UPI &amp; card payments</small></article>
       <article><span>Cash</span><strong>{valueText(paymentMetrics.cash, 'amount')}</strong><small>Completed counter payments</small></article>
       <article><span>Refunded</span><strong>{valueText(paymentMetrics.refunded, 'amount')}</strong><small>Refunded transaction value</small></article>
     </section>}
@@ -2173,7 +2230,7 @@ export default function Operations({ section, user, query = '' }) {
                 <button type="button" className="outline-btn" onClick={() => setValues({ ...values, sessions: values.sessions.filter((_, i) => i !== index) })}>Remove session</button>
               </div>)}
               <button type="button" className="outline-btn" onClick={() => setValues({ ...values, sessions: [...(values.sessions || []), { name: '', startTime: '', endTime: '' }] })}>Add session</button>
-            </div> : f.type === 'select' || choices[f.type] ? <select required={f.options !== true} value={values[f.name] || ''} onChange={e => changeField(f, e.target.value)}>
+            </div> : f.type === 'readonly' ? <input type="text" readOnly value={values[f.name] ?? ''} style={{ opacity: 0.85, cursor: 'default' }} /> : f.type === 'select' || choices[f.type] ? <select required={f.options !== true} value={values[f.name] || ''} onChange={e => changeField(f, e.target.value)}>
               <option value="">Select {f.label}</option>{(choices[f.type] || f.options || []).map(option => typeof option === 'string' ? <option key={option} value={option}>{label(option)}</option> :
                 <option key={option._id} value={option._id}>{choiceText(option, f.type)}</option>)}
             </select> : f.type === 'days' || f.type === 'checks' ? <div className="day-options">{(f.type === 'days' ? days : f.options).map(d => <label key={d}><input type="checkbox" checked={(values[f.name] || []).includes(d)} onChange={e => setValues({ ...values, [f.name]: e.target.checked ? [...(values[f.name] || []), d] : values[f.name].filter(x => x !== d) })}/>{label(d)}</label>)}</div> :

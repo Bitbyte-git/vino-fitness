@@ -293,10 +293,22 @@ exports.getMemberDashboard = async (req, res, next) => {
     const membership = await MemberMembership.findOne({
       member: memberProfile._id,
       status: 'active',
-      paymentStatus: 'paid',
+      paymentStatus: { $in: ['paid', 'partial'] },
       startDate: { $lte: new Date() },
       endDate: { $gte: new Date() },
     }).populate('membershipPlan');
+
+    const pendingMembership = !membership
+      ? await MemberMembership.findOne({
+          member: memberProfile._id,
+          status: 'pending',
+          paymentStatus: { $in: ['pending', 'partial'] },
+        })
+          .populate('membershipPlan')
+          .populate('packagePlans')
+          .populate('requestedSlot', 'name startTime endTime')
+          .sort({ createdAt: -1 })
+      : null;
 
     // Today's attendance
     const { start: today, end: tomorrow } = gymDayBounds();
@@ -328,6 +340,7 @@ exports.getMemberDashboard = async (req, res, next) => {
       data: {
         member: memberProfile,
         membership,
+        pendingMembership,
         todayAttendance,
         todayAttendances,
         todaySpending,

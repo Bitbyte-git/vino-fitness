@@ -11,10 +11,51 @@ const TrainerAvailability = require('../models/TrainerAvailability');
 const MemberMembership = require('../models/MemberMembership');
 const Payment = require('../models/Payment');
 const RegistrationDraft = require('../models/RegistrationDraft');
+const SystemSetting = require('../models/SystemSetting');
 const { generateMemberId } = require('../services/memberService');
 const { addMonthsClamped } = require('../utils/date');
 const { initializeMembershipCredits } = require('../utils/membershipCredits');
 const cloudinaryService = require('../services/cloudinaryService');
+const { issueAuthSession } = require('./authController');
+
+const INDIA_STATE_PIN_PREFIXES = {
+  'Delhi': ['11'],
+  'Haryana': ['12', '13'],
+  'Punjab': ['14', '15', '16'],
+  'Chandigarh': ['16'],
+  'Himachal Pradesh': ['17'],
+  'Jammu and Kashmir': ['18', '19'],
+  'Ladakh': ['194'],
+  'Uttar Pradesh': ['20', '21', '22', '23', '24', '25', '26', '27', '28'],
+  'Uttarakhand': ['24', '26'],
+  'Rajasthan': ['30', '31', '32', '33', '34'],
+  'Gujarat': ['36', '37', '38', '39'],
+  'Dadra and Nagar Haveli and Daman and Diu': ['396'],
+  'Maharashtra': ['40', '41', '42', '43', '44'],
+  'Goa': ['403'],
+  'Madhya Pradesh': ['45', '46', '47', '48'],
+  'Chhattisgarh': ['49'],
+  'Telangana': ['50'],
+  'Andhra Pradesh': ['51', '52', '53'],
+  'Karnataka': ['56', '57', '58', '59'],
+  'Tamil Nadu': ['60', '61', '62', '63', '64'],
+  'Puducherry': ['605', '609', '533', '673'],
+  'Kerala': ['67', '68', '69'],
+  'Lakshadweep': ['682'],
+  'West Bengal': ['70', '71', '72', '73', '74'],
+  'Andaman and Nicobar Islands': ['744'],
+  'Sikkim': ['737'],
+  'Odisha': ['75', '76', '77'],
+  'Assam': ['78'],
+  'Arunachal Pradesh': ['790', '791', '792'],
+  'Meghalaya': ['793', '794'],
+  'Manipur': ['795'],
+  'Mizoram': ['796'],
+  'Nagaland': ['797', '798'],
+  'Tripura': ['799'],
+  'Bihar': ['80', '81', '82', '83', '84', '85'],
+  'Jharkhand': ['81', '82', '83'],
+};
 
 const makeError = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex');
@@ -57,6 +98,13 @@ exports.submitBasicDetails = async (req, res, next) => {
       mobileNumber,
       mobile,
       address,
+      addressDetails,
+      doorNo,
+      streetName,
+      landmark,
+      district,
+      state,
+      pincode,
       emergencyContactName,
       emergencyContactPhone,
       profilePicture,
@@ -64,6 +112,33 @@ exports.submitBasicDetails = async (req, res, next) => {
 
     const normalizedEmail = String(email || '').trim().toLowerCase();
     const name = String(fullName || `${firstName || ''} ${lastName || ''}`).trim();
+    const rawAddr = addressDetails && typeof addressDetails === 'object' ? addressDetails : {};
+    const structuredAddress = {
+      doorNo: String(doorNo ?? rawAddr.doorNo ?? '').trim(),
+      streetName: String(streetName ?? rawAddr.streetName ?? '').trim(),
+      landmark: String(landmark ?? rawAddr.landmark ?? '').trim(),
+      district: String(district ?? rawAddr.district ?? '').trim(),
+      state: String(state ?? rawAddr.state ?? '').trim(),
+      pincode: String(pincode ?? rawAddr.pincode ?? '').trim(),
+    };
+    if (!structuredAddress.doorNo || !structuredAddress.streetName ||
+        !structuredAddress.landmark || !structuredAddress.district ||
+        !structuredAddress.state || !/^\d{6}$/.test(structuredAddress.pincode)) {
+      throw makeError('Provide complete address details: Door No, Street Name, Location Identity/Landmark, District, State, and a 6-digit Pincode.');
+    }
+    const allowedPinPrefixes = INDIA_STATE_PIN_PREFIXES[structuredAddress.state];
+    if (allowedPinPrefixes && !allowedPinPrefixes.some((p) => structuredAddress.pincode.startsWith(p))) {
+      throw makeError(`Pincode ${structuredAddress.pincode} does not belong to ${structuredAddress.state}.`);
+    }
+    const composedAddress = [
+      structuredAddress.doorNo,
+      structuredAddress.streetName,
+      structuredAddress.landmark,
+      structuredAddress.district,
+      structuredAddress.state,
+    ].filter(Boolean).join(', ') + (structuredAddress.pincode ? ` - ${structuredAddress.pincode}` : '');
+    const finalAddress = String(address || composedAddress || '').trim();
+
     const phone = String(mobileNumber || mobile || '').trim();
     const birthday = new Date(dateOfBirth);
 
@@ -74,7 +149,7 @@ exports.submitBasicDetails = async (req, res, next) => {
         !/^\d{10}$/.test(phone) || typeof emergencyContactName !== 'string' ||
         !emergencyContactName.trim() || emergencyContactName.length > 120 ||
         !/^\d{10}$/.test(String(emergencyContactPhone || '')) ||
-        (address !== undefined && (typeof address !== 'string' || address.length > 500))) {
+        (finalAddress && finalAddress.length > 500)) {
       throw makeError('Provide a valid email, password (at least 8 characters), name, date of birth, gender, and 10-digit contact numbers.');
     }
     if (birthday >= new Date()) throw makeError('Date of birth must be in the past.');
@@ -84,12 +159,13 @@ exports.submitBasicDetails = async (req, res, next) => {
       requireInProgress(draft);
       if (draft.user && draft.user.toString()) {
         const existingUser = await User.findById(draft.user).select('+password');
-        if (!existingUser || !await existingUser.matchPassword(password)) {
-          throw makeError('Enter the password associated with this saved registration.', 401);
+        if (!existingUser) {
+          throw makeError('Saved registration user account was not found.', 404);
         }
         const conflictingUser = await User.findOne({ email: normalizedEmail, _id: { $ne: existingUser._id } });
         if (conflictingUser) throw makeError('User already exists with this email', 409);
         existingUser.email = normalizedEmail;
+        if (password) existingUser.password = password;
         await existingUser.save();
       }
       draft.basicDetails = {
@@ -97,7 +173,8 @@ exports.submitBasicDetails = async (req, res, next) => {
         dateOfBirth: birthday,
         gender,
         mobileNumber: phone,
-        address,
+        address: finalAddress,
+        addressDetails: structuredAddress,
         emergencyContactName: String(emergencyContactName).trim(),
         emergencyContactPhone: String(emergencyContactPhone).trim(),
         profilePicture: profilePicture !== undefined ? (profilePicture ? String(profilePicture).trim() : null) : draft.basicDetails?.profilePicture,
@@ -124,7 +201,8 @@ exports.submitBasicDetails = async (req, res, next) => {
               dateOfBirth: birthday,
               gender,
               mobileNumber: phone,
-              address,
+              address: finalAddress,
+              addressDetails: structuredAddress,
               emergencyContactName: emergencyContactName.trim(),
               emergencyContactPhone: String(emergencyContactPhone).trim(),
               profilePicture: profilePicture ? String(profilePicture).trim() : undefined,
@@ -209,7 +287,10 @@ exports.getAvailablePlans = async (req, res, next) => {
       )
     );
 
-    res.status(200).json({ success: true, count: availablePlans.length, data: availablePlans });
+    const admissionSetting = await SystemSetting.findOne({ key: 'admission_fee' }).lean();
+    const admissionFee = Number.isFinite(Number(admissionSetting?.value)) ? Math.max(0, Number(admissionSetting.value)) : 500;
+
+    res.status(200).json({ success: true, count: availablePlans.length, data: availablePlans, admissionFee });
   } catch (error) {
     next(error);
   }
@@ -349,6 +430,9 @@ exports.completeRegistration = async (req, res, next) => {
         }
         const plan = selectedPlans[0];
         const totalPackagePrice = Math.round(selectedPlans.reduce((sum, p) => sum + Number(p.price || 0), 0) * 100) / 100;
+        const admissionSetting = await SystemSetting.findOne({ key: 'admission_fee' }).session(session).lean();
+        const admissionFee = Number.isFinite(Number(admissionSetting?.value)) ? Math.max(0, Number(admissionSetting.value)) : 500;
+        const totalWithAdmission = Math.round((totalPackagePrice + admissionFee) * 100) / 100;
         const maxPackageDuration = Math.max(...selectedPlans.map((p) => Number(p.duration || 1)));
 
         const fresh = await RegistrationDraft.findById(draft._id).session(session);
@@ -382,24 +466,25 @@ exports.completeRegistration = async (req, res, next) => {
           action: 'new_membership',
           requestedSlot: draft.selection.slot,
           requestedTrainer: draft.selection.trainer,
-          totalAmount: totalPackagePrice,
+          admissionFee,
+          totalAmount: totalWithAdmission,
           amountPaid: 0,
-          pendingAmount: totalPackagePrice,
+          pendingAmount: totalWithAdmission,
         }], { session });
         const transactionId = `TXN${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
         await Payment.create([{
           member: member._id,
           membership: membership._id,
           transactionId,
-          amount: totalPackagePrice,
+          amount: totalWithAdmission,
           paymentMethod: 'cash',
           paymentStatus: 'pending',
           action: 'new_membership',
           notes: selectedPlans.length > 1
-            ? `Multi-package registration (${selectedPlans.map((p) => p.name).join(' + ')})`
-            : 'Registration awaiting authorized payment confirmation',
+            ? `Multi-package registration (${selectedPlans.map((p) => p.name).join(' + ')}) + Admission Fee ₹${admissionFee}`
+            : `Registration (Plan + Admission Fee ₹${admissionFee}) awaiting payment`,
         }], { session });
-        await User.updateOne({ _id: draft.user }, { $set: { isActive: false } }, { session });
+        await User.updateOne({ _id: draft.user }, { $set: { isActive: true } }, { session });
         draft.member = member._id;
         draft.membership = membership._id;
         draft.status = 'pending_payment';
@@ -409,10 +494,15 @@ exports.completeRegistration = async (req, res, next) => {
     } finally {
       await session.endSession();
     }
+    const [createdUser, createdMember] = await Promise.all([
+      User.findById(draft.user),
+      MemberProfile.findById(result.memberId),
+    ]);
+    const sessionData = createdUser ? await issueAuthSession(res, createdUser, createdMember) : {};
     res.status(201).json({
       success: true,
-      message: 'Registration saved and awaiting authorized payment confirmation.',
-      data: result,
+      message: 'Account created! Complete payment in your dashboard to activate your membership.',
+      data: { ...result, ...sessionData },
     });
   } catch (error) {
     next(error);

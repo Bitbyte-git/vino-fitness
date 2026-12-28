@@ -77,13 +77,8 @@ const config = {
     searchTimeoutMs: Number(process.env.BIOMETRIC_SEARCH_TIMEOUT_MS || 15000),
   },
   payment: {
-    enabled: !['false', '0', 'no'].includes(String(process.env.PAYMENT_GATEWAY_ENABLED || '').toLowerCase().trim()) && Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+    enabled: false,
     currency: 'inr',
-    razorpay: {
-      keyId: process.env.RAZORPAY_KEY_ID,
-      keySecret: process.env.RAZORPAY_KEY_SECRET,
-      webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
-    },
   },
   whatsapp: {
     licenseNumber: process.env.TENDIGIT_LICENSE_NUMBER,

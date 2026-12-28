@@ -30,6 +30,7 @@ const title = (value) =>
 export default function PaymentReceipt({ payment: initialPayment, onClose, onPaymentUpdate }) {
   const [payment, setPayment] = useState(initialPayment);
   const [isSending, setIsSending] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message: string }
   const [showPhonePrompt, setShowPhonePrompt] = useState(false);
   const [customPhone, setCustomPhone] = useState(
@@ -89,7 +90,32 @@ export default function PaymentReceipt({ payment: initialPayment, onClose, onPay
     }
   };
 
-  const downloadPdfUrl = `/api/payments/public/${payment._id}/receipt-pdf?download=true`;
+  const handleDownloadPdf = async () => {
+    if (isDownloading) return;
+    setIsDownloading(true);
+    setFeedback(null);
+    try {
+      const response = await api.get(`/payments/public/${payment._id}/receipt-pdf?download=true`, {
+        responseType: 'blob',
+      });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Receipt-${payment.transactionId || payment._id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err.response?.data?.error || 'Unable to download receipt PDF.',
+      });
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   return (
     <div className="receipt-overlay" role="dialog" aria-modal="true" aria-label="Payment receipt">
@@ -132,15 +158,16 @@ export default function PaymentReceipt({ payment: initialPayment, onClose, onPay
           </div>
 
           <div className="receipt-delivery-actions">
-            <a
-              href={downloadPdfUrl}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
               className="outline-btn receipt-pdf-download-btn"
+              onClick={handleDownloadPdf}
+              disabled={isDownloading}
               title="Download official PDF receipt file"
             >
-              <Download size={14} /> Download PDF
-            </a>
+              {isDownloading ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
+              {isDownloading ? 'Downloading...' : 'Download PDF'}
+            </button>
             <button
               type="button"
               className="whatsapp-btn"
@@ -297,7 +324,11 @@ export default function PaymentReceipt({ payment: initialPayment, onClose, onPay
           </div>
           <div>
             <span>Balance after payment</span>
-            <strong>{money(membership.pendingAmount)}</strong>
+            <strong>{money(
+              membership.pendingAmount !== undefined && membership.pendingAmount !== null
+                ? membership.pendingAmount
+                : Math.max(0, Number(membership.totalAmount || 0) - Number(membership.amountPaid || payment.amount || 0))
+            )}</strong>
           </div>
           <div className="receipt-total">
             <span>Amount received</span>

@@ -19,6 +19,13 @@ window.addEventListener('vite:preloadError', (event) => {
   }
 });
 
+// Prevent mouse-wheel scroll from changing focused number input values
+document.addEventListener('wheel', () => {
+  if (document.activeElement?.tagName === 'INPUT' && document.activeElement.type === 'number') {
+    document.activeElement.blur();
+  }
+}, { passive: true });
+
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
     <AuthProvider>

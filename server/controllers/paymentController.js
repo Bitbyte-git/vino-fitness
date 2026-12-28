@@ -37,6 +37,77 @@ const matchesIdempotentPaymentRequest = (payment, { memberId, membershipId, amou
 // @access  Private (Admin, Reception)
 exports.getPayments = async (req, res, next) => {
   try {
+    // Reconcile any membership with a refunded payment so pendingAmount reflects actual completed payments
+    const refundedMembershipIds = await Payment.distinct('membership', {
+      paymentStatus: 'refunded',
+      membership: { $ne: null },
+    });
+    if (refundedMembershipIds.length > 0) {
+      const refundedMemberships = await MemberMembership.find({
+        _id: { $in: refundedMembershipIds },
+        status: { $ne: 'cancelled' },
+      });
+      if (refundedMemberships.length > 0) {
+        const completedSums = await Payment.aggregate([
+          { $match: { membership: { $in: refundedMemberships.map((m) => m._id) }, paymentStatus: 'completed' } },
+          { $group: { _id: '$membership', totalPaid: { $sum: '$amount' } } },
+        ]);
+        const paidMap = new Map(completedSums.map((c) => [String(c._id), Number(c.totalPaid || 0)]));
+        for (const m of refundedMemberships) {
+          const actualPaid = paidMap.get(String(m._id)) || 0;
+          const expectedPending = Math.max(0, Math.round((Number(m.totalAmount || 0) - actualPaid) * 100) / 100);
+          const expectedStatus = expectedPending === 0 ? 'paid' : (actualPaid > 0 ? 'partial' : 'pending');
+          if (m.amountPaid !== actualPaid || m.pendingAmount !== expectedPending || m.paymentStatus !== expectedStatus) {
+            await MemberMembership.updateOne(
+              { _id: m._id },
+              { $set: { amountPaid: actualPaid, pendingAmount: expectedPending, paymentStatus: expectedStatus } }
+            );
+          }
+        }
+      }
+    }
+
+    // Clean up any stale pending Payment rows whose membership is already fully paid
+    const paidMemberships = await MemberMembership.find({
+      $or: [{ pendingAmount: { $lte: 0 } }, { paymentStatus: 'paid' }],
+    }).select('_id').lean();
+    if (paidMemberships.length > 0) {
+      await Payment.deleteMany({
+        membership: { $in: paidMemberships.map((m) => m._id) },
+        paymentStatus: 'pending',
+      });
+    }
+
+    // Ensure any membership with an outstanding balance has a corresponding pending Payment row
+    const dueMemberships = await MemberMembership.find({
+      pendingAmount: { $gt: 0 },
+      status: { $ne: 'cancelled' },
+    }).select('member pendingAmount lastPaymentDate updatedAt').lean();
+    if (dueMemberships.length > 0) {
+      const existingPendingIds = new Set(
+        (await Payment.distinct('membership', {
+          membership: { $in: dueMemberships.map((m) => m._id) },
+          paymentStatus: 'pending',
+        })).map(String)
+      );
+      const missing = dueMemberships.filter((m) => !existingPendingIds.has(String(m._id)));
+      if (missing.length > 0) {
+        await Payment.insertMany(
+          missing.map((m) => ({
+            member: m.member,
+            membership: m._id,
+            transactionId: generateTransactionId(),
+            amount: m.pendingAmount,
+            paymentMethod: 'cash',
+            paymentStatus: 'pending',
+            paymentDate: m.lastPaymentDate || m.updatedAt || new Date(),
+            action: 'pending_dues',
+            notes: 'Remaining pending balance',
+          }))
+        );
+      }
+    }
+
     const query = {};
     if (req.query.startDate || req.query.endDate) {
       query.paymentDate = dateRange(req.query.startDate, req.query.endDate);
@@ -49,7 +120,7 @@ exports.getPayments = async (req, res, next) => {
     }
     const payments = await Payment.find(query)
       .populate('member', 'memberId fullName mobileNumber')
-      .populate('membership', 'startDate endDate')
+      .populate('membership', 'startDate endDate pendingAmount totalAmount amountPaid paymentStatus status')
       .sort({ paymentDate: -1 });
 
     res.status(200).json({
@@ -124,7 +195,11 @@ exports.getMemberPayments = async (req, res, next) => {
 exports.createPayment = (req, res, next) => exports.settlePayment(req, res, next);
 exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
   try {
-    const { memberId, membershipId, amount, paymentMethod, action, notes, cashReceived } = req.body;
+    const { memberId, membershipId, amount, paymentMethod, action, notes, cashReceived, paymentDate } = req.body;
+    const effectivePaymentDate = paymentDate ? new Date(paymentDate) : new Date();
+    if (Number.isNaN(effectivePaymentDate.getTime())) {
+      return res.status(400).json({ success: false, error: 'Invalid payment date' });
+    }
     const rawIdempotencyKey = req.get('Idempotency-Key') || req.body.idempotencyKey;
     const idempotencyKey = typeof rawIdempotencyKey === 'string' ? rawIdempotencyKey.trim() : '';
     if (!idempotencyKey || idempotencyKey.length > 128) {
@@ -140,10 +215,11 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
     if (notes !== undefined && (typeof notes !== 'string' || notes.length > 500)) {
       return res.status(400).json({ success: false, error: 'Payment notes must be 500 characters or fewer' });
     }
-    if (!verifiedCheckout && (paymentMethod !== 'cash' || cashReceived !== true)) {
+    const manualMethods = ['cash', 'upi', 'card'];
+    if (!verifiedCheckout && (!manualMethods.includes(paymentMethod) || cashReceived !== true)) {
       return res.status(400).json({
         success: false,
-        error: 'Only staff-confirmed cash receipts can be recorded through this endpoint. Other payment methods require gateway verification.',
+        error: 'Only staff-confirmed manual payments (Cash, UPI, or Card) can be recorded through this endpoint.',
       });
     }
     if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 || Math.abs(Number(amount) * 100 - Math.round(Number(amount) * 100)) > 0.000001) {
@@ -183,27 +259,35 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
           error.statusCode = 409;
           throw error;
         }
-        if (!verifiedCheckout && (membership.gatewayOrderId || membership.checkoutAttempt)) {
-          throw Object.assign(new Error('An online checkout is pending. Cancel it before recording cash.'), { statusCode: 409 });
-        }
         if (verifiedCheckout && (membership.gatewayOrderId !== verifiedCheckout.id ||
             verifiedCheckout.payment_status !== 'paid' || verifiedCheckout.currency !== 'inr' ||
             verifiedCheckout.amount_total !== Math.round(membership.pendingAmount * 100))) {
           throw Object.assign(new Error('Gateway payment does not match this membership balance'), { statusCode: 409 });
         }
+        if (membership.paymentStatus === 'paid' || Number(membership.pendingAmount) <= 0) {
+          const completedSums = await Payment.aggregate([
+            { $match: { membership: membership._id, paymentStatus: 'completed' } },
+            { $group: { _id: '$membership', totalPaid: { $sum: '$amount' } } },
+          ]).session(session);
+          const actualPaid = Number(completedSums[0]?.totalPaid || 0);
+          const expectedPending = Math.max(0, Math.round((Number(membership.totalAmount || 0) - actualPaid) * 100) / 100);
+          if (expectedPending > 0) {
+            membership.amountPaid = actualPaid;
+            membership.pendingAmount = expectedPending;
+            membership.paymentStatus = actualPaid > 0 ? 'partial' : 'pending';
+          }
+        }
         const due = Number(membership.pendingAmount);
         const paymentAmount = Number(amount);
-        const partialSetting = await SystemSetting.findOne({ key: 'allow_partial_payments' }).session(session);
-        const partialPaymentsEnabled = partialSetting?.value === true;
         if (membership.paymentStatus === 'paid' || due <= 0) {
-          const error = new Error('This membership has no outstanding balance');
+          const error = new Error(
+            `This membership has no outstanding balance (status: ${membership.paymentStatus}, pending: ₹${due}, paid: ₹${membership.amountPaid}, total: ₹${membership.totalAmount})`
+          );
           error.statusCode = 409;
           throw error;
         }
-        if (paymentAmount > due || (paymentAmount < due && !partialPaymentsEnabled)) {
-          const error = new Error(paymentAmount > due
-            ? 'Payment cannot exceed the outstanding balance'
-            : 'Partial payments are disabled; the amount must equal the outstanding balance');
+        if (paymentAmount > due) {
+          const error = new Error('Payment cannot exceed the outstanding balance');
           error.statusCode = 400;
           throw error;
         }
@@ -235,10 +319,10 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
         }).session(session);
         if (pendingPayment) {
           pendingPayment.amount = paymentAmount;
-          pendingPayment.paymentMethod = verifiedCheckout ? 'online_gateway' : 'cash';
+          pendingPayment.paymentMethod = verifiedCheckout ? 'online_gateway' : paymentMethod;
           if (verifiedCheckout) pendingPayment.gatewayTransactionId = verifiedCheckout.payment_intent;
           pendingPayment.paymentStatus = 'completed';
-          pendingPayment.paymentDate = new Date();
+          pendingPayment.paymentDate = effectivePaymentDate;
           pendingPayment.processedBy = req.user.id;
           pendingPayment.idempotencyKey = idempotencyKey;
           pendingPayment.notes = notes || pendingPayment.notes;
@@ -250,26 +334,45 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
             transactionId: generateTransactionId(),
             idempotencyKey,
             amount: paymentAmount,
-            paymentMethod: verifiedCheckout ? 'online_gateway' : 'cash',
+            paymentMethod: verifiedCheckout ? 'online_gateway' : paymentMethod,
             gatewayTransactionId: verifiedCheckout?.payment_intent,
             paymentStatus: 'completed',
+            paymentDate: effectivePaymentDate,
             action: action || 'pending_dues',
             notes,
             processedBy: req.user.id,
           }], { session });
         }
 
+        const wasPending = membership.status === 'pending';
         membership.amountPaid += paymentAmount;
         membership.pendingAmount = Math.max(0, due - paymentAmount);
         membership.paymentStatus = membership.pendingAmount === 0
           ? 'paid'
           : (membership.amountPaid > 0 ? 'partial' : 'pending');
-        membership.lastPaymentDate = new Date();
-        if (verifiedCheckout) {
-          membership.gatewayOrderId = undefined;
-          membership.checkoutAttempt = undefined;
+        if (membership.pendingAmount > 0) {
+          await Payment.create([{
+            member: member._id,
+            membership: membership._id,
+            transactionId: generateTransactionId(),
+            amount: membership.pendingAmount,
+            paymentMethod: 'cash',
+            paymentStatus: 'pending',
+            paymentDate: effectivePaymentDate,
+            action: 'pending_dues',
+            notes: `Remaining balance after ₹${paymentAmount} instalment`,
+          }], { session });
+        } else {
+          await Payment.deleteMany({
+            membership: membership._id,
+            paymentStatus: 'pending',
+            _id: { $ne: payment._id },
+          }).session(session);
         }
-        if (membership.status === 'pending' && fullyPaid) {
+        membership.lastPaymentDate = effectivePaymentDate;
+        membership.gatewayOrderId = undefined;
+        membership.checkoutAttempt = undefined;
+        if (wasPending && paymentAmount > 0) {
           const plan = await MembershipPlan.findById(membership.membershipPlan).session(session);
           if (!plan) {
             const error = new Error('Membership plan is no longer available');
@@ -278,7 +381,7 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
           }
           membership.status = 'active';
           if (membership.action === 'new_membership') {
-            membership.startDate = new Date();
+            membership.startDate = effectivePaymentDate;
             let effectiveDuration = plan.duration;
             if (membership.packagePlans?.length > 1) {
               const pkgPlans = await MembershipPlan.find({ _id: { $in: membership.packagePlans } }).session(session);
@@ -295,7 +398,7 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
             }).sort({ endDate: -1 }).session(session);
             membership.startDate = current && current.endDate > new Date()
               ? current.endDate
-              : new Date();
+              : effectivePaymentDate;
             membership.endDate = addMonthsClamped(membership.startDate, plan.duration);
           }
           const credits = initializeMembershipCredits(membership.startDate, membership.endDate);
@@ -304,7 +407,7 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
           membership.remainingDays = credits.remainingDays;
           membership.holdExpiresAt = credits.holdExpiresAt;
         }
-        if (fullyPaid) {
+        if (wasPending || fullyPaid) {
           const requestedSlot = membership.requestedSlot ||
             registration?.selection?.slot ||
             existingAllocation?.timeSlot;
@@ -327,7 +430,6 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
               _id: requestedSlot,
               status: 'active',
               $expr: { $lt: ['$currentCapacity', '$maxCapacity'] },
-              $or: [{ eligiblePlans: { $size: 0 } }, { eligiblePlans: planId }],
             }, { $inc: { currentCapacity: 1 } }, { returnDocument: 'after', session });
             if (!slot) {
               const error = new Error('The requested time slot is no longer available. Select another slot before accepting payment.');
@@ -358,17 +460,17 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
               allocatedBy: req.user.id,
             }], { session });
           } else if (existingAllocation && !renewalStartsLater) {
-            const retainedSlot = await GymTimeSlot.findOne({ _id: existingAllocation.timeSlot, status: 'active',
-              $or: [{ eligiblePlans: { $size: 0 } }, { eligiblePlans: planId }] }).session(session);
-            if (!retainedSlot) throw Object.assign(new Error('Current slot is not eligible for this plan'), { statusCode: 409 });
-            await validateSlotHours(retainedSlot, session);
+            const retainedSlot = await GymTimeSlot.findById(existingAllocation.timeSlot).session(session);
+            if (retainedSlot && retainedSlot.status === 'active') {
+              await validateSlotHours(retainedSlot, session);
+            }
             existingAllocation.membership = membership._id;
             existingAllocation.startDate = membership.startDate;
             existingAllocation.endDate = membership.endDate;
             await existingAllocation.save({ session });
           }
         }
-        if (fullyPaid && membership.action === 'upgrade') {
+        if ((wasPending || fullyPaid) && membership.action === 'upgrade') {
           await MemberMembership.updateMany({
             member: member._id,
             status: 'active',
@@ -378,10 +480,10 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
         await membership.save({ session });
 
         const membershipIsCurrent = membership.status === 'active' &&
-          membership.paymentStatus === 'paid' &&
+          ['paid', 'partial'].includes(membership.paymentStatus) &&
           membership.startDate <= new Date() &&
           membership.endDate >= new Date();
-        if (fullyPaid && membershipIsCurrent) {
+        if ((wasPending || fullyPaid) && membershipIsCurrent) {
           if (member.registrationStatus === 'pending_payment') {
             member.registrationStatus = 'active';
             await User.updateOne({ _id: member.user, isActive: false }, { $set: { isActive: true } }, { session });
@@ -396,7 +498,7 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
         }], { session });
         await AuditLog.create([{ user: req.user.id, action: 'settle_payment', entityType: 'payment',
           entityId: payment._id, changes: { transactionId: payment.transactionId, method: payment.paymentMethod } }], { session });
-        if (registration && fullyPaid && membershipIsCurrent) {
+        if (registration && (wasPending || fullyPaid) && membershipIsCurrent) {
           registration.status = 'completed';
           await registration.save({ session });
         }
@@ -455,37 +557,10 @@ exports.settleRefund = async (req, res, next, verifiedRefund = null) => {
       });
     }
 
-    if (payment.paymentMethod === 'online_gateway' && !verifiedRefund) {
-      await Payment.findOneAndUpdate({ _id: payment._id, refundRequestedBy: { $exists: false } },
-        { $set: { refundRequestedBy: req.user.id, refundReason: reason.trim() } }, { returnDocument: 'after' });
-      if (!payment.gatewayTransactionId?.startsWith('pay_')) {
-        throw Object.assign(new Error('This payment was not created by Razorpay and requires manual provider reconciliation'), { statusCode: 409 });
-      }
-      const providerRefund = await require('./razorpayController').refund(
-        payment.gatewayTransactionId,
-        Math.round(payment.amount * 100),
-        `refund-${payment._id}`,
-      );
-      const refund = {
-        id: providerRefund.id,
-        payment_intent: providerRefund.payment_id,
-        amount: providerRefund.amount,
-        currency: providerRefund.currency?.toLowerCase(),
-        status: providerRefund.status === 'processed' ? 'succeeded' : providerRefund.status,
-      };
-      await Payment.updateOne({ _id: payment._id }, { $set: { gatewayRefundId: refund.id } });
-      if (refund.status !== 'succeeded') return res.status(202).json({ success: true, message: 'Razorpay refund requested. Waiting for provider confirmation.', data: { refundStatus: refund.status } });
-      verifiedRefund = refund;
-    }
-    if (verifiedRefund && (verifiedRefund.status !== 'succeeded' || verifiedRefund.payment_intent !== payment.gatewayTransactionId ||
-        verifiedRefund.amount !== Math.round(payment.amount * 100) || verifiedRefund.currency !== 'inr')) {
-      await Payment.updateOne({ _id: payment._id }, { $set: { refundError: 'Provider refund does not match the full payment. Manual reconciliation required.' } });
-      throw Object.assign(new Error('Provider refund requires manual reconciliation'), { statusCode: 409 });
-    }
-    if (!verifiedRefund && (payment.paymentMethod !== 'cash' || cashRefunded !== true)) {
-      return res.status(503).json({
+    if (!['cash', 'upi', 'card'].includes(payment.paymentMethod) || cashRefunded !== true) {
+      return res.status(400).json({
         success: false,
-        error: 'Confirm an actual cash refund or use the configured provider refund workflow. No refund was recorded.',
+        error: 'Confirm that the manual refund (Cash / UPI / Card) has been returned. Online gateway refunds are disabled.',
       });
     }
 
@@ -523,6 +598,31 @@ exports.settleRefund = async (req, res, next, verifiedRefund = null) => {
             membership.gatewayOrderId = undefined;
             membership.checkoutAttempt = undefined;
             await membership.save({ session });
+
+            if (membership.pendingAmount > 0) {
+              const existingPending = await Payment.findOne({
+                membership: membership._id,
+                paymentStatus: 'pending',
+              }).session(session);
+              if (existingPending) {
+                existingPending.amount = membership.pendingAmount;
+                existingPending.paymentDate = new Date();
+                existingPending.notes = `Pending balance after refund of ₹${currentPayment.amount} (${reason.trim()})`;
+                await existingPending.save({ session });
+              } else {
+                await Payment.create([{
+                  member: membership.member,
+                  membership: membership._id,
+                  transactionId: generateTransactionId(),
+                  amount: membership.pendingAmount,
+                  paymentMethod: currentPayment.paymentMethod || 'cash',
+                  paymentStatus: 'pending',
+                  paymentDate: new Date(),
+                  action: currentPayment.action || 'pending_dues',
+                  notes: `Pending balance after refund of ₹${currentPayment.amount} (${reason.trim()})`,
+                }], { session });
+              }
+            }
           }
         }
         await AuditLog.create([{ user: req.user.id, action: 'refund_confirmed', entityType: 'payment', entityId: payment._id, changes: { amount: payment.amount, gatewayRefundId: verifiedRefund?.id } }], { session });

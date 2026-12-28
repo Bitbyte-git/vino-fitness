@@ -42,21 +42,23 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const login = async (credentials) => {
-    const response = await authService.login(credentials);
-    const { user: userData, accessToken, refreshToken } = response.data.data;
-    
+  const setSession = ({ user: userData, accessToken, refreshToken }) => {
     if (accessToken) {
       setAuthToken(accessToken);
     }
-    // Retain refresh token in localStorage for session persistence (minimum 2 days, up to 30 days)
     if (refreshToken) {
       localStorage.setItem('refreshToken', refreshToken);
       localStorage.setItem('refreshTokenTime', String(Date.now()));
     }
-    setUser(userData);
-    
+    if (userData) {
+      setUser(userData);
+    }
     return userData;
+  };
+
+  const login = async (credentials) => {
+    const response = await authService.login(credentials);
+    return setSession(response.data.data);
   };
 
   const logout = async () => {
@@ -95,6 +97,7 @@ export const AuthProvider = ({ children }) => {
     login,
     logout,
     register,
+    setSession,
     isAuthenticated: !!user,
   };
 

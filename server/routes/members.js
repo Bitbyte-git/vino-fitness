@@ -12,12 +12,15 @@ const {
   uploadMemberAvatar,
   updateMember,
   deleteMember,
+  createLegacyMember,
 } = require('../controllers/memberController');
 
 router
   .route('/')
   .get(protect, authorize('admin', 'reception'), getMembers)
   .post(protect, authorize('admin', 'reception'), createMember);
+
+router.post('/legacy', protect, authorize('admin'), auditLogger('create_legacy_member', 'member'), createLegacyMember);
 
 router.get('/profile', protect, authorize('member'), getMemberProfile);
 router.put('/profile', protect, authorize('member'), auditLogger('update_profile', 'member'), updateMemberProfile);

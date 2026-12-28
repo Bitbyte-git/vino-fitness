@@ -16,10 +16,7 @@ const {
   downloadReceiptPdf,
 } = require('../controllers/paymentController');
 
-const razorpay = require('../controllers/razorpayController');
-router.post('/razorpay/checkout', protect, razorpay.checkout);
-router.post('/razorpay/verify', protect, razorpay.verify);
-router.post('/razorpay/cancel', protect, razorpay.cancelCheckout);
+// Manual payment endpoints (Cash, UPI, Card)
 
 // Public route for PDF receipt download (used by external WhatsApp Cloud & direct links)
 router.get('/public/:id/receipt-pdf', downloadReceiptPdf);

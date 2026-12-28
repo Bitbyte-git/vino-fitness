@@ -1,8 +1,10 @@
 const disabledSettings = new Set(['biometric_required', 'biometric_device_enabled', 'auto_renew_membership', 'payment_gateway_enabled']);
 const booleanSettings = new Set(['allow_partial_payments', 'allow_manual_attendance', 'enforce_slot_timing']);
+const numberSettings = new Set(['admission_fee', 'payment_due_grace_period', 'max_advance_booking_days', 'attendance_grace_minutes', 'max_capacity_per_slot', 'session_timeout_minutes']);
 const validateSetting = (key, value) => {
   if (disabledSettings.has(key) && value !== false) return 'This integration is deferred or controlled by server configuration';
   if (booleanSettings.has(key) && typeof value !== 'boolean') return 'This setting requires a boolean value';
+  if (numberSettings.has(key) && (!Number.isFinite(Number(value)) || Number(value) < 0)) return 'This setting requires a non-negative number';
   return null;
 };
 const SystemSetting = require('../models/SystemSetting');
@@ -47,9 +49,16 @@ const defaultSettings = [
   },
   {
     key: 'allow_partial_payments',
-    value: false,
+    value: true,
     category: 'payment',
     description: 'Allow members to pay in installments',
+    isEditable: true,
+  },
+  {
+    key: 'admission_fee',
+    value: 500,
+    category: 'payment',
+    description: 'One-time admission fee for new member registrations (INR)',
     isEditable: true,
   },
   {

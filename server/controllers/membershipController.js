@@ -7,6 +7,7 @@ const TrainerClientAllocation = require('../models/TrainerClientAllocation');
 const GymTimeSlot = require('../models/GymTimeSlot');
 const TrainerProfile = require('../models/TrainerProfile');
 const TrainerAvailability = require('../models/TrainerAvailability');
+const SystemSetting = require('../models/SystemSetting');
 const { addMonthsClamped } = require('../utils/date');
 const { initializeMembershipCredits } = require('../utils/membershipCredits');
 
@@ -157,6 +158,17 @@ exports.createMembership = async (req, res, next) => {
     const endDate = addMonthsClamped(startDate, plan.duration);
     const credits = initializeMembershipCredits(startDate, endDate);
 
+    // Charge one-time admission fee (default ₹500) ONLY on the member's first-ever membership
+    const hasPriorMembership = await MemberMembership.exists({ member: memberId });
+    let admissionFee = 0;
+    if (!hasPriorMembership) {
+      const admissionSetting = await SystemSetting.findOne({ key: 'admission_fee' }).lean();
+      admissionFee = Number.isFinite(Number(admissionSetting?.value))
+        ? Math.max(0, Number(admissionSetting.value))
+        : 500;
+    }
+    const totalWithAdmission = Math.round((Number(plan.price || 0) + admissionFee) * 100) / 100;
+
     // Create membership
     const membership = await MemberMembership.create({
       member: memberId,
@@ -166,8 +178,9 @@ exports.createMembership = async (req, res, next) => {
       ...credits,
       status: 'pending',
       paymentStatus: 'pending',
-      totalAmount: plan.price,
-      pendingAmount: plan.price,
+      admissionFee,
+      totalAmount: totalWithAdmission,
+      pendingAmount: totalWithAdmission,
       action: 'new_membership',
     });
 

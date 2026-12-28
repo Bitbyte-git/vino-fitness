@@ -1,5 +1,6 @@
 import Operations from './Operations';
 import Biometrics from './Biometrics';
+import AddOldMember from './AddOldMember';
 import { Brand } from '../components/Brand';
 import { DashboardContentSkeleton } from '../components/Skeleton';
 import { useState, useEffect } from 'react';
@@ -29,6 +30,7 @@ const recentGymDates = count => {
 const adminNav = [
   [LayoutDashboard, 'Overview', 'dashboard'],
   [Users, 'Members', 'members'],
+  [UserPlus, 'Add old member', 'old-members'],
   [Fingerprint, 'Fingerprints', 'biometrics'],
   [Dumbbell, 'Trainers', 'trainers'],
   [Layers, 'Membership plans', 'plans'],
@@ -55,7 +57,6 @@ const trainerNav = [
   [Bell, 'Notifications', 'notifications'],
 ];
 const memberNav = [
-  [Fingerprint, 'Fingerprint', 'biometrics'],
   [LayoutDashboard, 'Overview', 'dashboard'],
   [Users, 'My profile', 'profile'],
   [CreditCard, 'Memberships', 'membership'],
@@ -73,7 +74,10 @@ export default function Dashboard({ role = 'admin' }) {
   const [query, setQuery] = useState('');
   const { user, logout } = useAuth();
 
-  const current = loc.pathname.split('/').pop();
+  const rawSegment = loc.pathname.split('/').filter(Boolean).pop();
+  const current = (!rawSegment || ['admin', 'reception', 'trainer', 'member'].includes(rawSegment))
+    ? 'dashboard'
+    : rawSegment;
   const staffWorkspace = role === 'admin' || role === 'reception';
   const links = staffWorkspace ? (role === 'reception' ? adminNav.filter(item => receptionSections.includes(item[2])) : adminNav) : role === 'trainer' ? trainerNav : memberNav;
   const title = links.find(x => x[2] === current)?.[1] || 'Overview';
@@ -154,7 +158,11 @@ export default function Dashboard({ role = 'admin' }) {
         </header>
         {current === 'dashboard' && <Overview role={role} onNavigate={nav} />}
         {current !== 'dashboard' && (links.some(item => item[2] === current)
-          ? current === 'biometrics' ? <Biometrics user={user} /> : <Operations section={current} user={user} query={query} />
+          ? current === 'biometrics'
+            ? <Biometrics user={user} />
+            : current === 'old-members' && role === 'admin'
+              ? <AddOldMember onSuccessRedirect={() => nav('/admin/members')} />
+              : <Operations section={current} user={user} query={query} />
           : <div className="dash-content"><p>This section is unavailable for your role.</p></div>)}
       </main>
       {role === 'member' && (
@@ -287,7 +295,7 @@ function Overview({ role, onNavigate }) {
       </div>
     );
   }
-  if (role === 'member') return <MemberOverview user={user} stats={stats} onNavigate={onNavigate} />;
+  if (role === 'member') return <MemberOverview user={user} stats={stats} onNavigate={onNavigate} onRefresh={loadDashboardData} />;
   if (role === 'trainer') return <TrainerOverview user={user} stats={stats} onNavigate={onNavigate} />;
 
   const trainer = role === 'trainer';
@@ -427,8 +435,18 @@ function ChartLegend({ data }) {
 
 function MemberOverview({ user, stats, onNavigate }) {
   const membership = stats?.membership;
+  const pendingMembership = stats?.pendingMembership;
+  const payableMembership = (!membership && pendingMembership)
+    ? pendingMembership
+    : (membership && Number(membership.pendingAmount || 0) > 0 ? membership : null);
   const attendance = stats?.todayAttendance;
   const member = stats?.member || user?.profile;
+
+  const pendingPlanNames = payableMembership?.packagePlans?.length
+    ? payableMembership.packagePlans.map(p => p.name).join(' + ')
+    : payableMembership?.membershipPlan?.name;
+  const dueBalance = Number(payableMembership?.pendingAmount ?? payableMembership?.totalAmount ?? 0);
+
   return (
     <div className="dash-content">
       <div className="welcome">
@@ -438,22 +456,66 @@ function MemberOverview({ user, stats, onNavigate }) {
         </div>
         <button className="outline-btn" onClick={() => onNavigate('/member/attendance')}>View attendance</button>
       </div>
+      {payableMembership && dueBalance > 0 && (
+        <div
+          className="table-card"
+          style={{
+            border: '1px solid rgba(198, 255, 0, 0.35)',
+            background: 'linear-gradient(135deg, rgba(198, 255, 0, 0.08), rgba(20, 22, 18, 0.95))',
+            padding: '20px 22px',
+            marginBottom: '18px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+          }}
+        >
+          <div style={{ flex: '1 1 320px' }}>
+            <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.1em', color: 'var(--color-primary, #C6FF00)' }}>
+              {membership ? 'INSTALMENT DUE • PAY AT RECEPTION' : 'PAYMENT PENDING • PAY AT GYM RECEPTION'}
+            </span>
+            <h3 style={{ margin: '6px 0 4px', fontSize: '18px' }}>
+              {membership ? `Remaining balance for ${pendingPlanNames || 'your membership'}` : `Complete payment for ${pendingPlanNames || 'your membership'}`}
+            </h3>
+            <p style={{ margin: 0, color: 'var(--muted)', fontSize: '13px' }}>
+              Pending balance:{' '}
+              <strong style={{ color: '#fff' }}>{money(dueBalance)}</strong>
+              {payableMembership.requestedSlot
+                ? ` (Slot: ${payableMembership.requestedSlot.name} ${payableMembership.requestedSlot.startTime}–${payableMembership.requestedSlot.endTime})`
+                : ''}.{' '}
+              Pay at Gym Reception using <strong style={{ color: '#fff' }}>Cash, UPI, or Card</strong> (full or part payment) to {membership ? 'clear your balance' : 'activate your membership and unlock biometric check-in'}.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="outline-btn"
+              onClick={() => onNavigate('/member/membership')}
+            >
+              <CreditCard size={16} /> View Membership Details
+            </button>
+          </div>
+        </div>
+      )}
       <section className="member-hero">
         <article>
           <span>MEMBERSHIP</span>
-          <b>{membership?.status?.toUpperCase() || 'NO ACTIVE PLAN'}</b>
-          <h2>{membership?.membershipPlan?.name || 'Membership not active'}</h2>
-          {membership?.membershipPlan && (
+          <b>{membership?.status?.toUpperCase() || (pendingMembership ? 'PENDING PAYMENT' : 'NO ACTIVE PLAN')}</b>
+          <h2>{membership?.membershipPlan?.name || pendingPlanNames || 'Membership not active'}</h2>
+          {(membership?.membershipPlan || pendingMembership?.membershipPlan) && (
             <div className="membership-plan-cost-badge">
-              <strong>{money(membership.membershipPlan.price ?? membership.totalAmount)}</strong>
-              {membership.membershipPlan.duration && (
-                <small>· {membership.membershipPlan.duration} {membership.membershipPlan.duration === 1 ? 'Month' : 'Months'}</small>
+              <strong>{money((membership || pendingMembership).membershipPlan?.price ?? (membership || pendingMembership).totalAmount)}</strong>
+              {(membership || pendingMembership).membershipPlan?.duration && (
+                <small>· {(membership || pendingMembership).membershipPlan.duration} {(membership || pendingMembership).membershipPlan.duration === 1 ? 'Month' : 'Months'}</small>
               )}
             </div>
           )}
           <p>{membership
             ? `${new Date(membership.startDate).toLocaleDateString()} — ${new Date(membership.endDate).toLocaleDateString()}`
-            : 'Contact reception to review membership options.'}</p>
+            : pendingMembership
+              ? 'Payment required to activate your membership & biometric check-in.'
+              : 'Contact reception to review membership options.'}</p>
           <div>
             <strong>{membership ? stats?.remainingDays ?? 0 : '—'}</strong>
             <small>

@@ -38,6 +38,15 @@ const memberProfileSchema = new mongoose.Schema({
   },
   address: {
     type: String,
+    trim: true,
+  },
+  addressDetails: {
+    doorNo: { type: String, trim: true },
+    streetName: { type: String, trim: true },
+    landmark: { type: String, trim: true },
+    district: { type: String, trim: true },
+    state: { type: String, trim: true },
+    pincode: { type: String, trim: true },
   },
   emergencyContactName: {
     type: String,

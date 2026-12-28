@@ -1,9 +1,16 @@
 const cloudinary = require('cloudinary').v2;
 const config = require('../config/env');
 
+const isPlaceholder = (val) => !val || /^<.*>$/.test(String(val).trim()) || String(val).includes('your_cloud_name');
+
+function isConfigured() {
+  const { cloudName, apiKey, apiSecret } = config.cloudinary || {};
+  return Boolean(!isPlaceholder(cloudName) && !isPlaceholder(apiKey) && !isPlaceholder(apiSecret));
+}
+
 function getCloudinary() {
   const { cloudName, apiKey, apiSecret } = config.cloudinary || {};
-  if (!cloudName || !apiKey || !apiSecret) {
+  if (!isConfigured()) {
     const error = new Error('Cloudinary is not configured. Please add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to server/.env');
     error.statusCode = 503;
     error.code = 'CLOUDINARY_NOT_CONFIGURED';
@@ -18,16 +25,21 @@ function getCloudinary() {
   return cloudinary;
 }
 
-function isConfigured() {
-  const { cloudName, apiKey, apiSecret } = config.cloudinary || {};
-  return Boolean(cloudName && apiKey && apiSecret);
-}
-
 /**
  * Uploads an avatar image (Buffer, file path, or base64 data URI) to Cloudinary.
  * Applies automatic face centering, square cropping, and modern format optimization.
  */
 async function uploadAvatar(fileInput, options = {}) {
+  if (!isConfigured()) {
+    if (Buffer.isBuffer(fileInput)) {
+      const mime = options.mimeType || 'image/jpeg';
+      const dataUri = `data:${mime};base64,${fileInput.toString('base64')}`;
+      return { url: dataUri, secureUrl: dataUri, publicId: null, format: mime.split('/')[1] || 'jpeg', fallback: true };
+    }
+    if (typeof fileInput === 'string' && fileInput.startsWith('data:image/')) {
+      return { url: fileInput, secureUrl: fileInput, publicId: null, format: 'inline', fallback: true };
+    }
+  }
   const cld = getCloudinary();
   const folder = options.folder || config.cloudinary.avatarsFolder || 'gym-avatars';
 

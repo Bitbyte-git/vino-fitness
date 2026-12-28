@@ -29,6 +29,25 @@ const serializeUser = (user, profile) => ({
   profile,
 });
 
+const issueAuthSession = async (res, user, profile) => {
+  user.lastLogin = Date.now();
+  const accessToken = generateToken(user._id);
+  const refreshToken = generateRefreshToken(user._id);
+  user.refreshTokenHash = hashToken(refreshToken);
+  await user.save();
+
+  res.cookie('accessToken', accessToken, getCookieOptions(15 * 60 * 1000));
+  res.cookie('refreshToken', refreshToken, getCookieOptions(30 * 24 * 60 * 60 * 1000));
+
+  return {
+    accessToken,
+    refreshToken,
+    user: serializeUser(user, profile),
+  };
+};
+
+exports.issueAuthSession = issueAuthSession;
+
 const getCookieOptions = (maxAgeMs) => {
   const isProd = config.nodeEnv === 'production' || process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
   return {
@@ -92,15 +111,6 @@ exports.login = async (req, res, next) => {
     }
 
     // Update last login
-    user.lastLogin = Date.now();
-    await user.save();
-
-    // Generate tokens
-    const accessToken = generateToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
-    user.refreshTokenHash = hashToken(refreshToken);
-    await user.save();
-
     // Get profile based on role
     let profile = null;
     if (user.role === 'member') {
@@ -109,17 +119,11 @@ exports.login = async (req, res, next) => {
       profile = await TrainerProfile.findOne({ user: user._id });
     }
 
-    // Set HttpOnly Cookies
-    res.cookie('accessToken', accessToken, getCookieOptions(15 * 60 * 1000)); // 15 mins
-    res.cookie('refreshToken', refreshToken, getCookieOptions(30 * 24 * 60 * 60 * 1000)); // 30 days
+    const sessionData = await issueAuthSession(res, user, profile);
 
     res.status(200).json({
       success: true,
-      data: {
-        accessToken,
-        refreshToken,
-        user: serializeUser(user, profile),
-      },
+      data: sessionData,
     });
   } catch (error) {
     next(error);

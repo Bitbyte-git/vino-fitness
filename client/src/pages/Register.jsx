@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 import { ArrowLeft, ArrowRight, Check, Loader2, User, Heart, CreditCard, Calendar, UserCheck, ShieldCheck, Edit3, Clock, Sparkles, Activity, CheckCircle2, Camera, Upload, Trash2, ChevronLeft, ChevronRight, Cloud, CloudUpload, AlertCircle, Eye, EyeOff, Mail, Phone, MapPin, Lock, Dumbbell, Users } from 'lucide-react';
 import { registrationService } from '../services';
-import { openRazorpayCheckout } from '../services/razorpay';
 import { Brand } from '../components/Brand';
 import { LuxuryLoader, LuxuryToast } from '../components/LuxuryFeedback';
 import { DEFAULT_AVATARS } from '../data';
 import { hashPassword } from '../utils/crypto';
+import { INDIA_STATES_DISTRICTS, INDIAN_STATES, isPincodeValidForState } from '../utils/indiaLocations';
 import {
   validateEmail,
   validateRegistrationPassword,
@@ -54,6 +55,7 @@ const clearRegistrationStorage = () => {
 
 export default function Register() {
   const navigate = useNavigate();
+  const { setSession } = useAuth();
   const savedDraft = useRef(loadLocalDraft()).current;
   const avatarScrollRef = useRef(null);
   const photoInputRef = useRef(null);
@@ -121,17 +123,23 @@ export default function Register() {
     }
   };
 
-    // Form data (restored from localStorage if available)
-    const [basicData, setBasicData] = useState(() => ({
-      email: savedDraft?.basicData?.email || '',
-      password: '',
-      confirmPassword: '',
+  // Form data (restored from localStorage if available)
+  const [basicData, setBasicData] = useState(() => ({
+    email: savedDraft?.basicData?.email || '',
+    password: '',
+    confirmPassword: '',
     firstName: savedDraft?.basicData?.firstName || '',
     lastName: savedDraft?.basicData?.lastName || '',
     dateOfBirth: savedDraft?.basicData?.dateOfBirth || '',
     gender: savedDraft?.basicData?.gender || '',
     mobile: savedDraft?.basicData?.mobile || '',
     address: savedDraft?.basicData?.address || '',
+    doorNo: savedDraft?.basicData?.doorNo || '',
+    streetName: savedDraft?.basicData?.streetName || '',
+    landmark: savedDraft?.basicData?.landmark || '',
+    district: savedDraft?.basicData?.district || '',
+    state: savedDraft?.basicData?.state || '',
+    pincode: savedDraft?.basicData?.pincode || '',
     emergencyContactName: savedDraft?.basicData?.emergencyContactName || '',
     emergencyContactPhone: savedDraft?.basicData?.emergencyContactPhone || '',
     profilePicture: savedDraft?.basicData?.profilePicture || '',
@@ -149,12 +157,14 @@ export default function Register() {
   }));
 
   const [plans, setPlans] = useState([]);
+  const [admissionFee, setAdmissionFee] = useState(500);
   const [selectedPlans, setSelectedPlans] = useState(() =>
     Array.isArray(savedDraft?.selectedPlans) ? savedDraft.selectedPlans : []
   );
   const selectedPlan = selectedPlans[0] || null;
-  const totalSelectedPrice = selectedPlans.reduce((sum, p) => sum + Number(p.price || 0), 0);
-  const selectedPlansLabel = selectedPlans.map((p) => p.name).join(' + ');
+  const totalPlanPrice = selectedPlans.reduce((sum, p) => sum + Number(p.price || 0), 0);
+  const totalSelectedPrice = selectedPlans.length > 0 ? totalPlanPrice + admissionFee : 0;
+  const selectedPlansLabel = selectedPlans.map((p) => p.name).join(' + ') + (selectedPlans.length > 0 && admissionFee > 0 ? ` (+ ₹${admissionFee} Admission Fee)` : '');
   const [slots, setSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState(() => savedDraft?.selectedSlot || null);
   const [trainers, setTrainers] = useState([]);
@@ -255,11 +265,108 @@ export default function Register() {
     setFieldErrors((prev) => ({ ...prev, gender: err }));
   };
 
-  const handleAddressChange = (val) => {
-    setBasicData((prev) => ({ ...prev, address: val }));
-    setFieldTouched((prev) => ({ ...prev, address: true }));
-    const err = validateAddress(val);
-    setFieldErrors((prev) => ({ ...prev, address: err }));
+  const validateAddressPart = (part, val, stateOverride) => {
+    const trimmed = String(val || '').trim();
+    const labels = {
+      doorNo: 'Door No / Flat No',
+      streetName: 'Street Name',
+      landmark: 'Location Identity / Landmark',
+      district: 'District',
+      state: 'State',
+      pincode: 'Pincode',
+    };
+    if (!trimmed) return `${labels[part] || 'This field'} is required.`;
+    if (part === 'pincode') {
+      if (!/^\d{6}$/.test(trimmed)) return 'Pincode must be a 6-digit number.';
+      const activeState = stateOverride !== undefined ? stateOverride : basicData.state;
+      if (activeState && !isPincodeValidForState(activeState, trimmed)) {
+        return `Pincode ${trimmed} does not belong to ${activeState}.`;
+      }
+    }
+    return '';
+  };
+
+  const verifyPincodeWithIndiaPost = async (pin, selectedState, selectedDistrict) => {
+    if (!/^\d{6}$/.test(pin) || !selectedState || !isPincodeValidForState(selectedState, pin)) return;
+    try {
+      const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+      if (!res.ok) return;
+      const json = await res.json();
+      const entry = Array.isArray(json) ? json[0] : null;
+      if (!entry) return;
+      if (entry.Status === 'Error') {
+        setFieldErrors((prev) => ({ ...prev, pincode: `Pincode ${pin} is not a valid Indian pincode.` }));
+        return;
+      }
+      const postOffices = entry.PostOffice || [];
+      if (entry.Status === 'Success' && postOffices.length > 0) {
+        const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+        const stateMatches = postOffices.some((po) => norm(po.State) === norm(selectedState));
+        if (!stateMatches) {
+          setFieldErrors((prev) => ({
+            ...prev,
+            pincode: `Pincode ${pin} belongs to ${postOffices[0].State}, not ${selectedState}.`,
+          }));
+          return;
+        }
+        if (selectedDistrict) {
+          const distMatches = postOffices.some((po) => {
+            const poDist = norm(po.District);
+            const selDist = norm(selectedDistrict);
+            return poDist === selDist || poDist.includes(selDist) || selDist.includes(poDist);
+          });
+          if (!distMatches) {
+            setFieldErrors((prev) => ({
+              ...prev,
+              pincode: `Pincode ${pin} belongs to ${postOffices[0].District}, ${postOffices[0].State} — not ${selectedDistrict}.`,
+            }));
+          }
+        }
+      }
+    } catch {
+      // Offline / network blocked: keep synchronous state-prefix validation
+    }
+  };
+
+  const handleAddressPartChange = (part, rawVal) => {
+    const val = part === 'pincode' ? rawVal.replace(/\D/g, '').slice(0, 6) : rawVal;
+    const nextState = part === 'state' ? val : basicData.state;
+    const nextDistrict = part === 'state' ? '' : (part === 'district' ? val : basicData.district);
+    const nextPin = part === 'pincode' ? val : basicData.pincode;
+
+    setBasicData((prev) => {
+      const next = { ...prev, [part]: val };
+      if (part === 'state') {
+        next.district = '';
+      }
+      const mainParts = [next.doorNo, next.streetName, next.landmark, next.district, next.state]
+        .map((s) => String(s || '').trim())
+        .filter(Boolean)
+        .join(', ');
+      const pin = String(next.pincode || '').trim();
+      next.address = mainParts + (pin ? `${mainParts ? ' - ' : ''}${pin}` : '');
+      return next;
+    });
+    setFieldTouched((prev) => ({
+      ...prev,
+      [part]: true,
+      address: true,
+      ...(part === 'state' ? { district: false } : {}),
+    }));
+    const err = validateAddressPart(part, val, nextState);
+    const pinRevalidationErr = (part === 'state' || part === 'district') && nextPin
+      ? validateAddressPart('pincode', nextPin, nextState)
+      : undefined;
+    setFieldErrors((prev) => ({
+      ...prev,
+      [part]: err,
+      ...(part === 'state' ? { district: '' } : {}),
+      ...(pinRevalidationErr !== undefined ? { pincode: pinRevalidationErr } : {}),
+    }));
+
+    if (nextPin && /^\d{6}$/.test(nextPin) && nextState && isPincodeValidForState(nextState, nextPin)) {
+      verifyPincodeWithIndiaPost(nextPin, nextState, nextDistrict);
+    }
   };
 
   const handleEmergencyNameChange = (val) => {
@@ -358,72 +465,84 @@ export default function Register() {
     restoreDraft(true); // silent restore on initial mount if pending payment exists
   }, []);
 
-  // Persist every entered field in localStorage until registration is completed
+  // Persist every entered field in localStorage until registration is submitted/completed
   useEffect(() => {
-      if (registrationStatus === 'completed') {
+    if (['completed', 'pending_payment', 'submitted'].includes(registrationStatus)) {
+      clearRegistrationStorage();
+      return;
+    }
+    try {
+      const { password, confirmPassword, ...safeBasicData } = basicData;
+      localStorage.setItem(
+        REGISTRATION_STORAGE_KEY,
+        JSON.stringify({
+          basicData: safeBasicData,
+          healthData,
+          healthConsent,
+          selectedPlans,
+          selectedSlot,
+          selectedTrainer,
+          currentStep,
+          updatedAt: Date.now(),
+        })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [basicData, healthData, healthConsent, selectedPlans, selectedSlot, selectedTrainer, currentStep, registrationStatus]);
+
+  const restoreDraft = async (silent = false) => {
+    const token = localStorage.getItem('registrationToken');
+    if (!token) return;
+
+    try {
+      const response = await registrationService.getSummary();
+      const draft = response.data?.data;
+      if (!draft) return;
+
+      if (['completed', 'pending_payment'].includes(draft.status)) {
         clearRegistrationStorage();
+        setRegistrationStatus('in_progress');
         return;
       }
-  try {
-    const { password, confirmPassword, ...safeBasicData } = basicData;
-    localStorage.setItem(
-      REGISTRATION_STORAGE_KEY,
-      JSON.stringify({
-        basicData: safeBasicData,
-        healthData,
-        healthConsent,
-        selectedPlans,
-        selectedSlot,
-        selectedTrainer,
-        currentStep,
-        updatedAt: Date.now(),
-      })
-    );
-  } catch {
-    // Ignore storage quota errors
-  }
-}, [basicData, healthData, healthConsent, selectedPlans, selectedSlot, selectedTrainer, currentStep, registrationStatus]);
 
-const restoreDraft = async (silent = false) => {
-  const token = localStorage.getItem('registrationToken');
-  if (!token) return;
+      const details = draft.basicDetails || {};
+      const nameParts = (details.fullName || '').trim().split(/\s+/);
+      const parsedFirstName = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : nameParts[0] || '';
+      const parsedLastName = nameParts.length > 1 ? nameParts.slice(-1)[0] : '';
 
-  try {
-    const response = await registrationService.getSummary();
-    const draft = response.data?.data;
-    if (!draft) return;
+      setBasicData((current) => ({
+        ...current,
+        email: draft.email || current.email,
+        firstName: parsedFirstName || current.firstName,
+        lastName: parsedLastName || current.lastName,
+        dateOfBirth: details.dateOfBirth?.slice(0, 10) || current.dateOfBirth,
+        gender: details.gender || current.gender,
+        mobile: details.mobileNumber || current.mobile,
+        address: details.address || current.address,
+        doorNo: details.addressDetails?.doorNo || current.doorNo,
+        streetName: details.addressDetails?.streetName || current.streetName,
+        landmark: details.addressDetails?.landmark || current.landmark,
+        district: details.addressDetails?.district || current.district,
+        state: details.addressDetails?.state || current.state,
+        pincode: details.addressDetails?.pincode || current.pincode,
+        emergencyContactName: details.emergencyContactName || current.emergencyContactName,
+        emergencyContactPhone: details.emergencyContactPhone || current.emergencyContactPhone,
+        profilePicture: details.profilePicture || current.profilePicture,
+      }));
 
-    const details = draft.basicDetails || {};
-    const nameParts = (details.fullName || '').trim().split(/\s+/);
-    const parsedFirstName = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : nameParts[0] || '';
-    const parsedLastName = nameParts.length > 1 ? nameParts.slice(-1)[0] : '';
-
-    setBasicData((current) => ({
-      ...current,
-      email: draft.email || current.email,
-      firstName: parsedFirstName || current.firstName,
-      lastName: parsedLastName || current.lastName,
-      dateOfBirth: details.dateOfBirth?.slice(0, 10) || current.dateOfBirth,
-      gender: details.gender || current.gender,
-      mobile: details.mobileNumber || current.mobile,
-      address: details.address || current.address,
-      emergencyContactName: details.emergencyContactName || current.emergencyContactName,
-      emergencyContactPhone: details.emergencyContactPhone || current.emergencyContactPhone,
-      profilePicture: details.profilePicture || current.profilePicture,
-    }));
-
-    if (draft.healthDetails) {
-      setHealthData((current) => ({ ...current, ...draft.healthDetails }));
-    }
-    const draftPlans = draft.selection?.plans?.length
-      ? draft.selection.plans
-      : (draft.selection?.plan ? [draft.selection.plan] : []);
-    const activeSelectedPlans = draftPlans.filter((p) => p && (!p.status || p.status === 'active'));
-    const activeSelectedPlan = activeSelectedPlans[0] || null;
-    setSelectedPlans(activeSelectedPlans);
-    setSelectedSlot(activeSelectedPlan ? (draft.selection?.slot || null) : null);
-    setSelectedTrainer(activeSelectedPlan ? (draft.selection?.trainer || null) : null);
-    setRegistrationStatus(draft.status);
+      if (draft.healthDetails) {
+        setHealthData((current) => ({ ...current, ...draft.healthDetails }));
+      }
+      const draftPlans = draft.selection?.plans?.length
+        ? draft.selection.plans
+        : (draft.selection?.plan ? [draft.selection.plan] : []);
+      const activeSelectedPlans = draftPlans.filter((p) => p && (!p.status || p.status === 'active'));
+      const activeSelectedPlan = activeSelectedPlans[0] || null;
+      setSelectedPlans(activeSelectedPlans);
+      setSelectedSlot(activeSelectedPlan ? (draft.selection?.slot || null) : null);
+      setSelectedTrainer(activeSelectedPlan ? (draft.selection?.trainer || null) : null);
+      setRegistrationStatus(draft.status);
 
       if (draft.status === 'completed') {
         clearRegistrationStorage();
@@ -457,6 +576,9 @@ const restoreDraft = async (silent = false) => {
       const response = await registrationService.getPlans();
       const activePlans = (response.data?.data || []).filter((p) => !p.status || p.status === 'active');
       setPlans(activePlans);
+      if (Number.isFinite(Number(response.data?.admissionFee))) {
+        setAdmissionFee(Math.max(0, Number(response.data.admissionFee)));
+      }
     } catch (err) {
       if (!silent) {
         setError(err.response?.data?.error || 'Unable to load membership plans. Please try again.');
@@ -501,6 +623,13 @@ const restoreDraft = async (silent = false) => {
     const dobErr = validateDateOfBirth(basicData.dateOfBirth);
     const genErr = validateGender(basicData.gender);
     const addErr = validateAddress(basicData.address);
+    const doorNoErr = validateAddressPart('doorNo', basicData.doorNo);
+    const streetNameErr = validateAddressPart('streetName', basicData.streetName);
+    const landmarkErr = validateAddressPart('landmark', basicData.landmark);
+    const districtErr = validateAddressPart('district', basicData.district);
+    const stateErr = validateAddressPart('state', basicData.state);
+    const pinErr = validateAddressPart('pincode', basicData.pincode, basicData.state) ||
+      (fieldErrors.pincode && fieldErrors.pincode.includes('belongs to') ? fieldErrors.pincode : '');
     const emgNameErr = validateEmergencyName(basicData.emergencyContactName);
     const emgPhErr = validateEmergencyPhone(basicData.emergencyContactPhone, basicData.mobile);
 
@@ -512,6 +641,12 @@ const restoreDraft = async (silent = false) => {
       dateOfBirth: dobErr,
       gender: genErr,
       address: addErr,
+      doorNo: doorNoErr,
+      streetName: streetNameErr,
+      landmark: landmarkErr,
+      district: districtErr,
+      state: stateErr,
+      pincode: pinErr,
       emergencyContactName: emgNameErr,
       emergencyContactPhone: emgPhErr,
     };
@@ -676,13 +811,19 @@ const restoreDraft = async (silent = false) => {
         trainerId: selectedTrainer?._id,
       });
       const result = await registrationService.complete({});
-      setRegistrationStatus(result.data.data.status);
+      const payload = result.data?.data || {};
+      setRegistrationStatus('submitted');
+      clearRegistrationStorage();
+      if (payload.user && payload.accessToken) {
+        setSession(payload);
+        setLoading(false);
+        showSuccess('Account Created!', 'Welcome! Complete your payment at reception to activate your membership.');
+        navigate('/member/dashboard', { replace: true });
+        return;
+      }
       setLoading(false);
       setCompleted(true);
-      if (result.data.data.status === 'completed') {
-        clearRegistrationStorage();
-      }
-      showSuccess('Registration Saved', 'Your profile is saved and ready for Razorpay payment.');
+      showSuccess('Account Created!', 'Sign in to your member dashboard to complete payment and activate your membership.');
     } catch (err) {
       setLoading(false);
       if (!err.response) {
@@ -710,23 +851,6 @@ const restoreDraft = async (silent = false) => {
       default:
         return null;
     }
-  };
-
-  const beginCheckout = async () => {
-    setLoadingMessage({ title: 'Launching Checkout', subtitle: 'Connecting to Razorpay secure gateway...' });
-    setLoading(true); setError('');
-    try {
-      const response = await registrationService.checkout();
-      if (response.data.data.completed) { await restoreDraft(); return; }
-      const payment = await openRazorpayCheckout(response.data.data);
-      setLoadingMessage({ title: 'Verifying Payment', subtitle: 'Activating your Vino Fitness membership...' });
-      await registrationService.verifyPayment(payment);
-      await restoreDraft();
-      clearRegistrationStorage();
-      showSuccess('Membership Activated!', 'Payment verified. Welcome to Vino Fitness Studio!');
-    } catch (err) {
-      setError(err.response?.data?.error || err.message || 'Unable to complete Razorpay payment');
-    } finally { setLoading(false); }
   };
 
   const handleChangeMembershipPlan = async () => {
@@ -1059,26 +1183,141 @@ const restoreDraft = async (silent = false) => {
               )}
             </div>
 
-            {/* Address */}
-            <div className="form-field-group full-width">
+            {/* Detailed Address */}
+            <div className="form-field-group">
               <label className="form-field-label">
-                <span>Street Address</span>
-                <span className="reg-optional-pill">Optional</span>
+                <span>Door No / Flat No <span className="req-star">*</span></span>
               </label>
               <div className="form-field-input-wrap reg-icon-input">
                 <MapPin size={15} className="reg-input-icon" />
                 <input
                   type="text"
-                  value={basicData.address}
-                  onChange={e => handleAddressChange(e.target.value)}
-                  onBlur={() => handleBlur('address', validateAddress)}
-                  placeholder="e.g. 12/4 Cross Street, Anna Nagar"
-                  className={fieldTouched.address && fieldErrors.address ? 'input-has-error' : ''}
+                  value={basicData.doorNo}
+                  onChange={e => handleAddressPartChange('doorNo', e.target.value)}
+                  onBlur={() => handleBlur('doorNo', (v) => validateAddressPart('doorNo', v))}
+                  placeholder="e.g. 12/4, Block A"
+                  className={fieldTouched.doorNo && fieldErrors.doorNo ? 'input-has-error' : ''}
                 />
               </div>
-              {fieldTouched.address && fieldErrors.address && (
+              {fieldTouched.doorNo && fieldErrors.doorNo && (
                 <div className="field-error-msg">
-                  <AlertCircle size={13} /> {fieldErrors.address}
+                  <AlertCircle size={13} /> {fieldErrors.doorNo}
+                </div>
+              )}
+            </div>
+
+            <div className="form-field-group">
+              <label className="form-field-label">
+                <span>Street Name <span className="req-star">*</span></span>
+              </label>
+              <div className="form-field-input-wrap reg-icon-input">
+                <MapPin size={15} className="reg-input-icon" />
+                <input
+                  type="text"
+                  value={basicData.streetName}
+                  onChange={e => handleAddressPartChange('streetName', e.target.value)}
+                  onBlur={() => handleBlur('streetName', (v) => validateAddressPart('streetName', v))}
+                  placeholder="e.g. Cross Street, Anna Nagar"
+                  className={fieldTouched.streetName && fieldErrors.streetName ? 'input-has-error' : ''}
+                />
+              </div>
+              {fieldTouched.streetName && fieldErrors.streetName && (
+                <div className="field-error-msg">
+                  <AlertCircle size={13} /> {fieldErrors.streetName}
+                </div>
+              )}
+            </div>
+
+            <div className="form-field-group">
+              <label className="form-field-label">
+                <span>Location Identity / Landmark <span className="req-star">*</span></span>
+              </label>
+              <div className="form-field-input-wrap reg-icon-input">
+                <MapPin size={15} className="reg-input-icon" />
+                <input
+                  type="text"
+                  value={basicData.landmark}
+                  onChange={e => handleAddressPartChange('landmark', e.target.value)}
+                  onBlur={() => handleBlur('landmark', (v) => validateAddressPart('landmark', v))}
+                  placeholder="e.g. Near New Bus Stand"
+                  className={fieldTouched.landmark && fieldErrors.landmark ? 'input-has-error' : ''}
+                />
+              </div>
+              {fieldTouched.landmark && fieldErrors.landmark && (
+                <div className="field-error-msg">
+                  <AlertCircle size={13} /> {fieldErrors.landmark}
+                </div>
+              )}
+            </div>
+
+            <div className="form-field-group">
+              <label className="form-field-label">
+                <span>State (India) <span className="req-star">*</span></span>
+              </label>
+              <div className="form-field-input-wrap">
+                <select
+                  value={basicData.state}
+                  onChange={e => handleAddressPartChange('state', e.target.value)}
+                  onBlur={() => handleBlur('state', (v) => validateAddressPart('state', v))}
+                  className={fieldTouched.state && fieldErrors.state ? 'input-has-error' : ''}
+                >
+                  <option value="">Select State / UT</option>
+                  {INDIAN_STATES.map((st) => (
+                    <option key={st} value={st}>{st}</option>
+                  ))}
+                </select>
+              </div>
+              {fieldTouched.state && fieldErrors.state && (
+                <div className="field-error-msg">
+                  <AlertCircle size={13} /> {fieldErrors.state}
+                </div>
+              )}
+            </div>
+
+            <div className="form-field-group">
+              <label className="form-field-label">
+                <span>District <span className="req-star">*</span></span>
+              </label>
+              <div className="form-field-input-wrap">
+                <select
+                  value={basicData.district}
+                  disabled={!basicData.state}
+                  onChange={e => handleAddressPartChange('district', e.target.value)}
+                  onBlur={() => handleBlur('district', (v) => validateAddressPart('district', v))}
+                  className={fieldTouched.district && fieldErrors.district ? 'input-has-error' : ''}
+                >
+                  <option value="">{basicData.state ? 'Select District' : 'Select State first'}</option>
+                  {(INDIA_STATES_DISTRICTS[basicData.state] || []).map((dist) => (
+                    <option key={dist} value={dist}>{dist}</option>
+                  ))}
+                </select>
+              </div>
+              {fieldTouched.district && fieldErrors.district && (
+                <div className="field-error-msg">
+                  <AlertCircle size={13} /> {fieldErrors.district}
+                </div>
+              )}
+            </div>
+
+            <div className="form-field-group">
+              <label className="form-field-label">
+                <span>Pincode <span className="req-star">*</span></span>
+              </label>
+              <div className="form-field-input-wrap">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={basicData.pincode}
+                  onChange={e => handleAddressPartChange('pincode', e.target.value)}
+                  onBlur={() => handleBlur('pincode', (v) => validateAddressPart('pincode', v))}
+                  placeholder="e.g. 636004"
+                  className={fieldTouched.pincode && fieldErrors.pincode ? 'input-has-error' : ''}
+                />
+              </div>
+              {fieldTouched.pincode && fieldErrors.pincode && (
+                <div className="field-error-msg">
+                  <AlertCircle size={13} /> {fieldErrors.pincode}
                 </div>
               )}
             </div>
@@ -2161,7 +2400,7 @@ const restoreDraft = async (silent = false) => {
             {loading ? (
               <><Loader2 className="animate-spin" size={18} /> Processing Registration...</>
             ) : (
-              <><ShieldCheck size={18} /> Complete Registration & Pay ₹{totalSelectedPrice.toLocaleString('en-IN')}</>
+              <><ShieldCheck size={18} /> Complete Registration (₹{totalSelectedPrice.toLocaleString('en-IN')})</>
             )}
           </button>
         </div>
@@ -2311,7 +2550,7 @@ const restoreDraft = async (silent = false) => {
                 <p className="completed-desc">
                   {registrationStatus === 'completed'
                     ? 'Your payment has been verified. Welcome to Vino Fitness Studio! Sign in to access your member dashboard.'
-                    : 'Your profile has been saved securely. Complete your Razorpay payment to activate your membership; biometrics are not required. Your requested slot is confirmed during activation.'}
+                    : 'Your profile has been saved securely. Please complete payment at Gym Reception (Cash / UPI / Card) to activate your membership.'}
                 </p>
 
                 {selectedPlans.length > 0 && (
@@ -2338,8 +2577,8 @@ const restoreDraft = async (silent = false) => {
                     </button>
                   ) : (
                     <>
-                      <button className="lime-btn pay-now-btn" disabled={loading} onClick={beginCheckout}>
-                        <CreditCard size={18} /> Pay with Razorpay (₹{totalSelectedPrice.toLocaleString('en-IN')})
+                      <button className="lime-btn" onClick={() => navigate('/login')}>
+                        Sign in to Member Dashboard <ArrowRight size={16} />
                       </button>
                       <button className="outline-btn" disabled={loading} onClick={handleChangeMembershipPlan}>
                         <Edit3 size={16} /> Change Membership Plan
