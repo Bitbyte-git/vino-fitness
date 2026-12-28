@@ -1853,9 +1853,21 @@ export default function Register() {
                 ))}
               </div>
             </div>
-            <div className="plan-selected-bar-total">
-              <small>Combined Total</small>
-              <strong>₹{totalSelectedPrice.toLocaleString('en-IN')}</strong>
+            <div className="plan-selected-bar-total" style={{ minWidth: '220px', textAlign: 'right' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.72)' }}>
+                <span>Membership Cost</span>
+                <span>₹{totalPlanPrice.toLocaleString('en-IN')}</span>
+              </div>
+              {admissionFee > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.72)', marginTop: '2px' }}>
+                  <span>Admission Fee (One-Time)</span>
+                  <span>₹{admissionFee.toLocaleString('en-IN')}</span>
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '16px', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+                <small style={{ color: '#c6ff00', fontWeight: 700, letterSpacing: '0.06em' }}>TOTAL SUMMARY</small>
+                <strong>₹{totalSelectedPrice.toLocaleString('en-IN')}</strong>
+              </div>
             </div>
           </div>
         )}
@@ -2252,7 +2264,7 @@ export default function Register() {
         <div className="review-receipt-summary">
           <div className="receipt-head">
             <span className="receipt-head-title">SUMMARY RECEIPT</span>
-            <span className="receipt-badge">SSL SECURE CHECKOUT</span>
+            <span className="receipt-badge">PAY AT GYM RECEPTION</span>
           </div>
           <div className="receipt-lines">
             {selectedPlans.map((pkg) => (
@@ -2261,19 +2273,25 @@ export default function Register() {
                 <span>₹{Number(pkg.price || 0).toLocaleString('en-IN')}</span>
               </div>
             ))}
+            {admissionFee > 0 && (
+              <div className="receipt-line">
+                <span>One-Time Admission Fee (New Member)</span>
+                <span>₹{admissionFee.toLocaleString('en-IN')}</span>
+              </div>
+            )}
             <div className="receipt-line">
-              <span>Slot Reservation & Facility Pass</span>
+              <span>Slot Reservation &amp; Facility Pass</span>
               <span className="receipt-free">Included</span>
             </div>
             <div className="receipt-line">
-              <span>Digital Onboarding & QR Access</span>
+              <span>Digital Onboarding &amp; Studio Access</span>
               <span className="receipt-free">FREE</span>
             </div>
             <div className="receipt-divider" />
             <div className="receipt-line receipt-total">
               <div>
                 <strong>Total Amount Payable</strong>
-                <small>One-time payment • Immediate activation</small>
+                <small>Pay via Cash, UPI, or Card at Gym Reception (Full or Part)</small>
               </div>
               <strong className="receipt-price-total">₹{totalSelectedPrice.toLocaleString('en-IN')}</strong>
             </div>
