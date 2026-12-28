@@ -16645,6 +16645,47 @@ svg.icon-danger {
   }
 }
 
+@media (max-width: 1024px) {
+  .registration-page .auth-form,
+  .registration-page .registration-form-container {
+    height: auto !important;
+    min-height: 100dvh !important;
+    justify-content: flex-start !important;
+    padding-top: 16px !important;
+  }
+
+  .registration-page .reg-basic-split {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .registration-page .reg-avatar-panel,
+  .registration-page .reg-basic-fields,
+  .registration-page .reg-main-card {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .registration-page .reg-avatar-panel {
+    overflow: hidden !important;
+  }
+
+  .registration-page .reg-avatar-carousel,
+  .registration-page .reg-avatar-strip,
+  .registration-page .reg-avatar-presets {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    box-sizing: border-box !important;
+  }
+
+  .registration-page .reg-avatar-desc {
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+  }
+}
+
 @media (max-width: 720px) {
   .registration-page .auth-form,
   .registration-page .registration-form-container {
@@ -17620,6 +17661,47 @@ svg.icon-danger {
 .plan-selected-bar-total {
   min-width: 220px;
   text-align: right;
+}
+
+@media (max-width: 1024px) {
+  .registration-page .auth-form,
+  .registration-page .registration-form-container {
+    height: auto !important;
+    min-height: 100dvh !important;
+    justify-content: flex-start !important;
+    padding-top: 16px !important;
+  }
+
+  .registration-page .reg-basic-split {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .registration-page .reg-avatar-panel,
+  .registration-page .reg-basic-fields,
+  .registration-page .reg-main-card {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .registration-page .reg-avatar-panel {
+    overflow: hidden !important;
+  }
+
+  .registration-page .reg-avatar-carousel,
+  .registration-page .reg-avatar-strip,
+  .registration-page .reg-avatar-presets {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    box-sizing: border-box !important;
+  }
+
+  .registration-page .reg-avatar-desc {
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+  }
 }
 
 @media (max-width: 720px) {
