@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { safeLocalStorage } from '../utils/safeStorage';
 
 const configuredApiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
 const API_BASE_URL = configuredApiUrl.endsWith('/api') ? configuredApiUrl : `${configuredApiUrl}/api`;
@@ -41,7 +42,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !isNonAuthRequest && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
-        const storedRefreshToken = localStorage.getItem('refreshToken');
+        const storedRefreshToken = safeLocalStorage.getItem('refreshToken');
         // If there is no stored refresh token, do not attempt to refresh
         if (!storedRefreshToken) {
           setAuthToken(null);
@@ -61,8 +62,8 @@ api.interceptors.response.use(
                 setAuthToken(newAccessToken);
               }
               if (newRefreshToken) {
-                localStorage.setItem('refreshToken', newRefreshToken);
-                localStorage.setItem('refreshTokenTime', String(Date.now()));
+                safeLocalStorage.setItem('refreshToken', newRefreshToken);
+                safeLocalStorage.setItem('refreshTokenTime', String(Date.now()));
               }
               setTimeout(() => {
                 refreshPromise = undefined;
@@ -71,8 +72,8 @@ api.interceptors.response.use(
             })
             .catch((refreshError) => {
               setAuthToken(null);
-              localStorage.removeItem('refreshToken');
-              localStorage.removeItem('refreshTokenTime');
+              safeLocalStorage.removeItem('refreshToken');
+              safeLocalStorage.removeItem('refreshTokenTime');
               refreshPromise = undefined;
               throw refreshError;
             });
@@ -84,9 +85,9 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         setAuthToken(null);
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('refreshTokenTime');
+        safeLocalStorage.removeItem('accessToken');
+        safeLocalStorage.removeItem('refreshToken');
+        safeLocalStorage.removeItem('refreshTokenTime');
         const currentPath = window.location.pathname;
         const isPublicPath = /^\/(login|register|programs|pricing|about|contact|privacy|terms|docs|api-docs)?$/.test(currentPath);
         if (!isPublicPath && !currentPath.startsWith('/login') && !currentPath.startsWith('/register')) {

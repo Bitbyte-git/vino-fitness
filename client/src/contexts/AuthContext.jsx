@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services';
 import { setAuthToken, getAuthToken } from '../services/api';
+import { safeLocalStorage } from '../utils/safeStorage';
 
 const AuthContext = createContext(null);
 
@@ -14,7 +15,7 @@ export const AuthProvider = ({ children }) => {
 
   const checkAuth = async () => {
     try {
-      const storedRefreshToken = localStorage.getItem('refreshToken');
+      const storedRefreshToken = safeLocalStorage.getItem('refreshToken');
       // If we have a stored refresh token and no in-memory access token, restore session
       if (storedRefreshToken && !getAuthToken()) {
         try {
@@ -23,12 +24,12 @@ export const AuthProvider = ({ children }) => {
           const newRefreshToken = refreshRes.data?.data?.refreshToken;
           if (newAccessToken) setAuthToken(newAccessToken);
           if (newRefreshToken) {
-            localStorage.setItem('refreshToken', newRefreshToken);
-            localStorage.setItem('refreshTokenTime', String(Date.now()));
+            safeLocalStorage.setItem('refreshToken', newRefreshToken);
+            safeLocalStorage.setItem('refreshTokenTime', String(Date.now()));
           }
         } catch (_) {
-          localStorage.removeItem('refreshToken');
-          localStorage.removeItem('refreshTokenTime');
+          safeLocalStorage.removeItem('refreshToken');
+          safeLocalStorage.removeItem('refreshTokenTime');
         }
       }
 
@@ -47,8 +48,8 @@ export const AuthProvider = ({ children }) => {
       setAuthToken(accessToken);
     }
     if (refreshToken) {
-      localStorage.setItem('refreshToken', refreshToken);
-      localStorage.setItem('refreshTokenTime', String(Date.now()));
+      safeLocalStorage.setItem('refreshToken', refreshToken);
+      safeLocalStorage.setItem('refreshTokenTime', String(Date.now()));
     }
     if (userData) {
       setUser(userData);
@@ -69,9 +70,9 @@ export const AuthProvider = ({ children }) => {
       console.error('Logout error:', error);
     }
     setAuthToken(null);
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('refreshTokenTime');
+    safeLocalStorage.removeItem('accessToken');
+    safeLocalStorage.removeItem('refreshToken');
+    safeLocalStorage.removeItem('refreshTokenTime');
     setUser(null);
   };
 
@@ -83,8 +84,8 @@ export const AuthProvider = ({ children }) => {
       setAuthToken(accessToken);
     }
     if (refreshToken) {
-      localStorage.setItem('refreshToken', refreshToken);
-      localStorage.setItem('refreshTokenTime', String(Date.now()));
+      safeLocalStorage.setItem('refreshToken', refreshToken);
+      safeLocalStorage.setItem('refreshTokenTime', String(Date.now()));
     }
     setUser(userData);
     

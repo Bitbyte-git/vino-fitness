@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeSessionStorage } from '../utils/safeStorage';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -28,11 +29,11 @@ export class ErrorBoundary extends React.Component {
       error?.name === 'ChunkLoadError';
 
     if (isChunkError) {
-      const lastReload = sessionStorage.getItem('eb_chunk_reload');
+      const lastReload = safeSessionStorage.getItem('eb_chunk_reload');
       const now = Date.now();
       // If we haven't reloaded within the last 15 seconds, reload automatically to get the fresh deployment
       if (!lastReload || now - parseInt(lastReload, 10) > 15000) {
-        sessionStorage.setItem('eb_chunk_reload', String(now));
+        safeSessionStorage.setItem('eb_chunk_reload', String(now));
         window.location.reload();
       }
     }

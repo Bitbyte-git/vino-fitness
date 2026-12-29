@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { safeSessionStorage } from './safeStorage';
 
 /**
  * Resilient lazy loader for Vite / React code-split chunks.
@@ -11,7 +12,7 @@ export function lazyRetry(componentImport, key = '') {
     try {
       const component = await componentImport();
       // Clear reload guard on successful load
-      sessionStorage.removeItem(sessionKey);
+      safeSessionStorage.removeItem(sessionKey);
       return component;
     } catch (error) {
       const isDynamicImportError =
@@ -23,12 +24,12 @@ export function lazyRetry(componentImport, key = '') {
         error?.name === 'ChunkLoadError';
 
       if (isDynamicImportError) {
-        const lastReload = sessionStorage.getItem(sessionKey);
+        const lastReload = safeSessionStorage.getItem(sessionKey);
         const now = Date.now();
 
         // If not reloaded within the last 15 seconds, reload the page to fetch the fresh bundle
         if (!lastReload || now - parseInt(lastReload, 10) > 15000) {
-          sessionStorage.setItem(sessionKey, String(now));
+          safeSessionStorage.setItem(sessionKey, String(now));
           window.location.reload();
           return new Promise(() => {}); // Keep Suspense active until reload completes
         }

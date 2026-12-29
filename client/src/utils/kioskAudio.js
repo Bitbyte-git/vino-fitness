@@ -4,6 +4,8 @@
  * using Web Audio API and SpeechSynthesis (zero external mp3 dependencies).
  */
 
+import { safeLocalStorage } from './safeStorage';
+
 const STORAGE_KEY = 'pulsefit_kiosk_sound';
 
 let audioCtx = null;
@@ -24,12 +26,12 @@ function getAudioContext() {
 
 export const isAudioEnabled = () => {
   if (typeof window === 'undefined') return false;
-  return localStorage.getItem(STORAGE_KEY) !== 'false';
+  return safeLocalStorage.getItem(STORAGE_KEY) !== 'false';
 };
 
 export const setAudioEnabled = (enabled) => {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(STORAGE_KEY, enabled ? 'true' : 'false');
+  safeLocalStorage.setItem(STORAGE_KEY, enabled ? 'true' : 'false');
 };
 
 /**
@@ -234,7 +236,7 @@ export function getAudioMode() {
 export function setAudioMode() {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem('pulsefit_kiosk_audio_mode', AUDIO_MODES.ELEVEN_LABS);
+    safeLocalStorage.setItem('pulsefit_kiosk_audio_mode', AUDIO_MODES.ELEVEN_LABS);
   } catch { }
 }
 

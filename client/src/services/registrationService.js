@@ -1,7 +1,8 @@
 import api from './api';
+import { safeLocalStorage } from '../utils/safeStorage';
 
 const withRegistrationToken = () => {
-  const token = localStorage.getItem('registrationToken');
+  const token = safeLocalStorage.getItem('registrationToken');
   return token ? { headers: { 'X-Registration-Token': token } } : {};
 };
 
@@ -9,8 +10,8 @@ export const registrationService = {
   saveBasicDetails: async (data) => {
     const response = await api.post('/registration/basic-details', data, withRegistrationToken());
     if (response.data.data?.registrationToken) {
-      localStorage.setItem('registrationToken', response.data.data.registrationToken);
-      localStorage.setItem('registrationTokenTime', String(Date.now()));
+      safeLocalStorage.setItem('registrationToken', response.data.data.registrationToken);
+      safeLocalStorage.setItem('registrationTokenTime', String(Date.now()));
     }
     return response;
   },
@@ -21,8 +22,8 @@ export const registrationService = {
   resume: async (data) => {
     const response = await api.post('/registration/resume', data);
     if (response.data.data?.registrationToken) {
-      localStorage.setItem('registrationToken', response.data.data.registrationToken);
-      localStorage.setItem('registrationTokenTime', String(Date.now()));
+      safeLocalStorage.setItem('registrationToken', response.data.data.registrationToken);
+      safeLocalStorage.setItem('registrationTokenTime', String(Date.now()));
     }
     return response;
   },

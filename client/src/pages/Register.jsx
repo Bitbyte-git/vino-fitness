@@ -8,6 +8,7 @@ import AvatarLightbox from '../components/AvatarLightbox';
 import { LuxuryLoader, LuxuryToast } from '../components/LuxuryFeedback';
 import { DEFAULT_AVATARS } from '../data';
 import { hashPassword } from '../utils/crypto';
+import { safeLocalStorage } from '../utils/safeStorage';
 import { compressImageIfNeeded } from '../utils/imageCompression';
 import { INDIA_STATES_DISTRICTS, INDIAN_STATES, isPincodeValidForState } from '../utils/indiaLocations';
 import {
@@ -42,7 +43,7 @@ const REGISTRATION_STORAGE_KEY = 'vino_registration_draft_v1';
 
 const loadLocalDraft = () => {
   try {
-    const raw = localStorage.getItem(REGISTRATION_STORAGE_KEY);
+    const raw = safeLocalStorage.getItem(REGISTRATION_STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -50,9 +51,9 @@ const loadLocalDraft = () => {
 };
 
 const clearRegistrationStorage = () => {
-  localStorage.removeItem(REGISTRATION_STORAGE_KEY);
-  localStorage.removeItem('registrationToken');
-  localStorage.removeItem('registrationTokenTime');
+  safeLocalStorage.removeItem(REGISTRATION_STORAGE_KEY);
+  safeLocalStorage.removeItem('registrationToken');
+  safeLocalStorage.removeItem('registrationTokenTime');
 };
 
 export default function Register() {
@@ -491,7 +492,7 @@ export default function Register() {
     }
     try {
       const { password, confirmPassword, ...safeBasicData } = basicData;
-      localStorage.setItem(
+      safeLocalStorage.setItem(
         REGISTRATION_STORAGE_KEY,
         JSON.stringify({
           basicData: safeBasicData,
@@ -511,7 +512,7 @@ export default function Register() {
   }, [basicData, healthData, healthConsent, selectedPlans, selectedSlot, selectedTrainer, serviceStartDate, currentStep, registrationStatus]);
 
   const restoreDraft = async (silent = false) => {
-    const token = localStorage.getItem('registrationToken');
+    const token = safeLocalStorage.getItem('registrationToken');
     if (!token) return;
 
     try {
@@ -581,8 +582,8 @@ export default function Register() {
       }
     } catch (err) {
       if ([401, 404, 410].includes(err.response?.status)) {
-        localStorage.removeItem('registrationToken');
-        localStorage.removeItem('registrationTokenTime');
+        safeLocalStorage.removeItem('registrationToken');
+        safeLocalStorage.removeItem('registrationTokenTime');
       }
       if (!silent) {
         setError(err.response?.data?.error || 'Could not resume the saved registration. Start again.');
