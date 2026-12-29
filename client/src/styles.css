@@ -18250,3 +18250,89 @@ svg.icon-danger {
 .th-filter-clear:hover {
   background: rgba(198, 255, 0, 0.18);
 }
+
+/* =========================================================
+   Biometric Pending Member Search Suggestions
+   ========================================================= */
+.biometric-search-wrap {
+  position: relative;
+}
+
+.biometric-search-suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  max-height: 240px;
+  overflow-y: auto;
+  background: #101410;
+  border: 1px solid rgba(198, 255, 0, 0.35);
+  border-radius: 12px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.biometric-suggestion-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: #f4f7f1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.biometric-suggestion-item:hover,
+.biometric-suggestion-item.selected {
+  background: rgba(198, 255, 0, 0.1);
+  border-color: rgba(198, 255, 0, 0.3);
+}
+
+.biometric-suggestion-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.biometric-suggestion-main strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.biometric-suggestion-main span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #c6ff00;
+  background: rgba(198, 255, 0, 0.12);
+  padding: 2px 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.biometric-suggestion-item small {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+}
+
+.biometric-suggestion-empty {
+  padding: 12px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.55);
+  text-align: center;
+}

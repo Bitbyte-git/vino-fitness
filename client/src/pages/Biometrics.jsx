@@ -14,7 +14,10 @@ export default function Biometrics({ user }) {
   const own = user.role === 'member';
   const [memberId, setMemberId] = useState(own ? user.profile?._id || '' : '');
   const [search, setSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [members, setMembers] = useState([]);
+  const [allMembers, setAllMembers] = useState([]);
+  const searchWrapRef = useRef(null);
   const [finger, setFinger] = useState('right_index');
   const [capture, setCapture] = useState(null);
   const [enrollment, setEnrollment] = useState(null);
@@ -47,11 +50,27 @@ export default function Biometrics({ user }) {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       api.get('/members', { params: { search, limit: 100, biometricStatus: 'unenrolled' }, signal: controller.signal })
-        .then(r => setMembers(r.data.data.members))
+        .then(r => {
+          const list = r.data.data.members || [];
+          setMembers(list);
+          if (!search.trim()) {
+            setAllMembers(list);
+          }
+        })
         .catch(e => { if (!controller.signal.aborted) setError(errorText(e)); });
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [search, own]);
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target)) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
   useEffect(() => {
     setCapture(null);
@@ -176,16 +195,52 @@ export default function Biometrics({ user }) {
 
         {!own && (
           <div className="biometric-member-picker-grid">
-            <label className="biometric-field">
+            <div className="biometric-field biometric-search-wrap" ref={searchWrapRef}>
               <span className="field-label-tag">SEARCH PENDING MEMBER</span>
               <input
                 value={search}
                 disabled={busy}
-                onChange={e => setSearch(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onKeyDown={(e) => { if (e.key === 'Escape') setSearchFocused(false); }}
+                onChange={e => {
+                  setSearch(e.target.value);
+                  setSearchFocused(true);
+                }}
                 placeholder="Search by name, phone, or Member ID…"
                 className="luxury-input"
+                autoComplete="off"
               />
-            </label>
+              {searchFocused && search.trim().length > 0 && (
+                <div className="biometric-search-suggestions" role="listbox" aria-label="Matching un-enrolled members">
+                  {members.length > 0 ? (
+                    members.map((m) => (
+                      <button
+                        key={m._id}
+                        type="button"
+                        role="option"
+                        aria-selected={memberId === m._id}
+                        className={`biometric-suggestion-item ${memberId === m._id ? 'selected' : ''}`}
+                        onClick={() => {
+                          setMemberId(m._id);
+                          setSearch(`${m.memberId} — ${m.fullName}`);
+                          setSearchFocused(false);
+                        }}
+                      >
+                        <div className="biometric-suggestion-main">
+                          <strong>{m.fullName}</strong>
+                          <span>{m.memberId}</span>
+                        </div>
+                        {m.mobileNumber && <small>{m.mobileNumber}</small>}
+                      </button>
+                    ))
+                  ) : (
+                    <div className="biometric-suggestion-empty">
+                      No matching un-enrolled members found
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
             <label className="biometric-field">
               <span className="field-label-tag">SELECT UN-ENROLLED MEMBER</span>
               <select
@@ -194,8 +249,8 @@ export default function Biometrics({ user }) {
                 onChange={e => setMemberId(e.target.value)}
                 className="luxury-select"
               >
-                <option value="">Choose pending member ({members.length} available)</option>
-                {members.map(m => (
+                <option value="">Choose pending member ({(allMembers.length ? allMembers : members).length} available)</option>
+                {(allMembers.length ? allMembers : members).map(m => (
                   <option key={m._id} value={m._id}>
                     {m.memberId} — {m.fullName}
                   </option>
