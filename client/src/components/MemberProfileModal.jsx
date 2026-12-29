@@ -860,6 +860,9 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                                 setPayError('');
                                 try {
                                   const memberId = currentMember._id || currentMember.id;
+                                  const idempotencyKey = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                                    ? crypto.randomUUID()
+                                    : `pay-${memberId}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
                                   await api.post('/payments', {
                                     memberId,
                                     membershipId: membership._id,
@@ -868,6 +871,8 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                                     paymentDate: payForm.paymentDate || undefined,
                                     notes: payForm.notes?.trim() || undefined,
                                     cashReceived: true,
+                                  }, {
+                                    headers: { 'Idempotency-Key': idempotencyKey },
                                   });
                                   const histRes = await api.get(`/memberships/history/${memberId}`);
                                   const latest = histRes.data?.data?.[0] || membership;
