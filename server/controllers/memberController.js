@@ -376,6 +376,8 @@ exports.createLegacyMember = async (req, res, next) => {
       startDate,
       endDate,
       admissionFee = 0,
+      discountAmount = 0,
+      discountReason,
       totalAmount,
       amountPaid = 0,
       paymentMethod = 'cash',
@@ -435,9 +437,11 @@ exports.createLegacyMember = async (req, res, next) => {
     }
 
     const parsedAdmissionFee = Math.max(0, Number(admissionFee) || 0);
+    const grossTotal = Math.round((Number(plan.price || 0) + parsedAdmissionFee) * 100) / 100;
+    const parsedDiscount = Math.max(0, Math.min(grossTotal, Number(discountAmount) || 0));
     const computedTotal = totalAmount !== undefined && totalAmount !== ''
       ? Math.max(0, Number(totalAmount))
-      : Math.round((Number(plan.price || 0) + parsedAdmissionFee) * 100) / 100;
+      : Math.max(0, Math.round((grossTotal - parsedDiscount) * 100) / 100);
     const paid = Math.max(0, Math.min(computedTotal, Number(amountPaid) || 0));
     const pending = Math.max(0, Math.round((computedTotal - paid) * 100) / 100);
     const paymentStatus = pending === 0 ? 'paid' : (paid > 0 ? 'partial' : 'pending');
@@ -494,6 +498,8 @@ exports.createLegacyMember = async (req, res, next) => {
           requestedSlot: slot._id,
           requestedTrainer: trainerId || undefined,
           admissionFee: parsedAdmissionFee,
+          discountAmount: parsedDiscount,
+          discountReason: parsedDiscount > 0 && discountReason ? String(discountReason).trim() : undefined,
           totalAmount: computedTotal,
           amountPaid: paid,
           pendingAmount: pending,

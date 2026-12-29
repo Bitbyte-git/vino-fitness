@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { getInitials } from '../utils/avatar';
+import AvatarLightbox from './AvatarLightbox';
 
 const formatDate = (val) => {
   if (!val) return '—';
@@ -44,6 +45,7 @@ export default function MemberPlanModal({ member, onClose, onViewFullProfile }) 
   const [membership, setMembership] = useState(member?.latestMembership || null);
   const [loading, setLoading] = useState(!member?.latestMembership);
   const [error, setError] = useState('');
+  const [showDpLightbox, setShowDpLightbox] = useState(false);
 
   useEffect(() => {
     if (member?.latestMembership) {
@@ -129,7 +131,9 @@ export default function MemberPlanModal({ member, onClose, onViewFullProfile }) 
                 <img
                   src={member.profilePicture}
                   alt={member.fullName}
-                  className="member-plan-avatar-img"
+                  className="member-plan-avatar-img dp-clickable-avatar"
+                  title="Click to view full photo"
+                  onClick={() => setShowDpLightbox(true)}
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                     if (e.currentTarget.nextElementSibling) {
@@ -290,6 +294,12 @@ export default function MemberPlanModal({ member, onClose, onViewFullProfile }) 
           </button>
         </footer>
       </article>
+      <AvatarLightbox
+        src={showDpLightbox ? member.profilePicture : null}
+        title={member.fullName}
+        subtitle={member.memberId || 'Member'}
+        onClose={() => setShowDpLightbox(false)}
+      />
     </div>
   );
 }

@@ -4,9 +4,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { ArrowLeft, ArrowRight, Check, Loader2, User, Heart, CreditCard, Calendar, UserCheck, ShieldCheck, Edit3, Clock, Sparkles, Activity, CheckCircle2, Camera, Upload, Trash2, ChevronLeft, ChevronRight, Cloud, CloudUpload, AlertCircle, Eye, EyeOff, Mail, Phone, MapPin, Lock, Dumbbell, Users } from 'lucide-react';
 import { registrationService } from '../services';
 import { Brand } from '../components/Brand';
+import AvatarLightbox from '../components/AvatarLightbox';
 import { LuxuryLoader, LuxuryToast } from '../components/LuxuryFeedback';
 import { DEFAULT_AVATARS } from '../data';
 import { hashPassword } from '../utils/crypto';
+import { compressImageIfNeeded } from '../utils/imageCompression';
 import { INDIA_STATES_DISTRICTS, INDIAN_STATES, isPincodeValidForState } from '../utils/indiaLocations';
 import {
   validateEmail,
@@ -83,25 +85,24 @@ export default function Register() {
   };
 
   const handleCustomPhotoUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
 
-    if (!file.type.startsWith('image/')) {
+    if (!rawFile.type.startsWith('image/')) {
       setError('Please select a valid image file (JPG, PNG, WebP)');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Image size should be less than 5MB');
-      return;
-    }
 
-    const localPreview = URL.createObjectURL(file);
-    setBasicData((prev) => ({ ...prev, profilePicture: localPreview }));
     setUploadingAvatar(true);
     setError('');
-    setAvatarUploadNotice('Uploading image to Cloudinary...');
+    setAvatarUploadNotice(rawFile.size > 1024 * 1024 ? 'Compressing image to ≤ 1 MB...' : 'Uploading image to Cloudinary...');
 
     try {
+      const file = await compressImageIfNeeded(rawFile);
+      const localPreview = URL.createObjectURL(file);
+      setBasicData((prev) => ({ ...prev, profilePicture: localPreview }));
+      setAvatarUploadNotice('Uploading image to Cloudinary...');
+
       const formData = new FormData();
       formData.append('avatar', file);
 
@@ -169,6 +170,7 @@ export default function Register() {
   const [selectedSlot, setSelectedSlot] = useState(() => savedDraft?.selectedSlot || null);
   const [trainers, setTrainers] = useState([]);
   const [selectedTrainer, setSelectedTrainer] = useState(() => savedDraft?.selectedTrainer || null);
+  const [serviceStartDate, setServiceStartDate] = useState(() => savedDraft?.serviceStartDate || new Date().toISOString().split('T')[0]);
   const [completed, setCompleted] = useState(false);
   const [registrationStatus, setRegistrationStatus] = useState('in_progress');
   const [healthConsent, setHealthConsent] = useState(() => Boolean(savedDraft?.healthConsent));
@@ -176,8 +178,24 @@ export default function Register() {
   const [fieldTouched, setFieldTouched] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [dpLightboxOpen, setDpLightboxOpen] = useState(false);
 
   const todayObj = new Date();
+  const todayStr = todayObj.toISOString().split('T')[0];
+  const computeServiceEndDate = (startStr, months) => {
+    if (!startStr || !months) return null;
+    const d = new Date(`${startStr}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return null;
+    const targetMonth = d.getMonth() + Number(months);
+    const result = new Date(d.getFullYear(), targetMonth, d.getDate());
+    const expectedMonth = ((targetMonth % 12) + 12) % 12;
+    if (result.getMonth() !== expectedMonth) {
+      return new Date(d.getFullYear(), targetMonth + 1, 0);
+    }
+    return result;
+  };
+  const maxDurationMonths = selectedPlans.reduce((max, p) => Math.max(max, Number(p.duration || 0)), 0);
+  const computedEndDate = computeServiceEndDate(serviceStartDate, maxDurationMonths);
   const maxDobDate = new Date(todayObj.getFullYear() - 14, todayObj.getMonth(), todayObj.getDate()).toISOString().split('T')[0];
   const minDobDate = new Date(todayObj.getFullYear() - 100, 0, 1).toISOString().split('T')[0];
 
@@ -482,6 +500,7 @@ export default function Register() {
           selectedPlans,
           selectedSlot,
           selectedTrainer,
+          serviceStartDate,
           currentStep,
           updatedAt: Date.now(),
         })
@@ -489,7 +508,7 @@ export default function Register() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [basicData, healthData, healthConsent, selectedPlans, selectedSlot, selectedTrainer, currentStep, registrationStatus]);
+  }, [basicData, healthData, healthConsent, selectedPlans, selectedSlot, selectedTrainer, serviceStartDate, currentStep, registrationStatus]);
 
   const restoreDraft = async (silent = false) => {
     const token = localStorage.getItem('registrationToken');
@@ -809,6 +828,7 @@ export default function Register() {
         planIds: selectedPlans.map((p) => p._id),
         slotId: selectedSlot._id,
         trainerId: selectedTrainer?._id,
+        startDate: serviceStartDate,
       });
       const result = await registrationService.complete({});
       const payload = result.data?.data || {};
@@ -894,7 +914,9 @@ export default function Register() {
                 <img
                   src={basicData.profilePicture}
                   alt="Selected profile"
-                  className="reg-avatar-circle-img"
+                  className="reg-avatar-circle-img dp-clickable-avatar"
+                  title="Click to view full photo"
+                  onClick={() => setDpLightboxOpen(true)}
                 />
               ) : (
                 <div className="reg-avatar-circle-initials">
@@ -1872,6 +1894,62 @@ export default function Register() {
           </div>
         )}
 
+        {selectedPlans.length > 0 && (
+          <div
+            className="service-start-date-box"
+            style={{
+              marginTop: '16px',
+              padding: '16px',
+              borderRadius: '14px',
+              background: 'rgba(255,255,255,0.03)',
+              border: '1px solid rgba(255,255,255,0.12)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '14px',
+            }}
+          >
+            <div style={{ flex: '1 1 220px' }}>
+              <label
+                htmlFor="reg-service-start-date"
+                style={{ display: 'block', fontSize: '12px', fontWeight: 700, letterSpacing: '0.06em', color: '#c6ff00', textTransform: 'uppercase', marginBottom: '4px' }}
+              >
+                Service Start Date
+              </label>
+              <p style={{ margin: 0, fontSize: '12px', color: 'rgba(255,255,255,0.68)' }}>
+                Choose when your membership begins. Plan validity is calculated from this date.
+              </p>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
+              <input
+                id="reg-service-start-date"
+                type="date"
+                min={todayStr}
+                value={serviceStartDate}
+                onChange={(e) => setServiceStartDate(e.target.value || todayStr)}
+                style={{
+                  background: '#111411',
+                  color: '#fff',
+                  border: '1px solid rgba(198,255,0,0.35)',
+                  borderRadius: '10px',
+                  padding: '9px 12px',
+                  fontSize: '14px',
+                  colorScheme: 'dark',
+                }}
+              />
+              {computedEndDate && (
+                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.82)' }}>
+                  <span style={{ color: 'rgba(255,255,255,0.55)' }}>Valid until: </span>
+                  <strong style={{ color: '#c6ff00' }}>
+                    {computedEndDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  </strong>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="form-actions">
           <button type="button" className="outline-btn" onClick={() => setCurrentStep(1)}>
             <ArrowLeft size={16} /> Back
@@ -2235,6 +2313,14 @@ export default function Register() {
                   <span className="price-tag">₹{totalSelectedPrice.toLocaleString('en-IN')}</span>
                   <small>Full Access</small>
                 </div>
+              </div>
+
+              <div className="review-row">
+                <span className="review-label">Service Period</span>
+                <span className="review-value">
+                  {new Date(`${serviceStartDate}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  {computedEndDate ? ` — ${computedEndDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}
+                </span>
               </div>
 
               <div className="review-row">
@@ -2620,6 +2706,12 @@ export default function Register() {
         </div>
 
       </section>
+      <AvatarLightbox
+        src={dpLightboxOpen ? basicData.profilePicture : null}
+        title={`${basicData.firstName} ${basicData.lastName}`.trim() || 'Profile Photo'}
+        subtitle="Profile Picture"
+        onClose={() => setDpLightboxOpen(false)}
+      />
     </main>
   );
 }

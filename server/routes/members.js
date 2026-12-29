@@ -18,7 +18,7 @@ const {
 router
   .route('/')
   .get(protect, authorize('admin', 'reception'), getMembers)
-  .post(protect, authorize('admin', 'reception'), createMember);
+  .post(protect, authorize('admin', 'reception'), auditLogger('create', 'member'), createMember);
 
 router.post('/legacy', protect, authorize('admin'), auditLogger('create_legacy_member', 'member'), createLegacyMember);
 

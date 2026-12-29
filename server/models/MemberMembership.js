@@ -86,6 +86,16 @@ const memberMembershipSchema = new mongoose.Schema({
     default: 0,
     min: 0,
   },
+  discountAmount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  discountReason: {
+    type: String,
+    trim: true,
+    maxlength: 200,
+  },
   totalAmount: {
     type: Number,
     required: true,

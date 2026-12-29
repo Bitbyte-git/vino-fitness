@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
+import AvatarLightbox from './AvatarLightbox';
+import { compressImageIfNeeded } from '../utils/imageCompression';
 import {
   Activity,
   CalendarDays,
@@ -64,11 +66,23 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
   const account = currentMember.user || {};
   const active = currentMember.membershipStatus === 'active' && account.isActive !== false;
   const [profilePic, setProfilePic] = useState(currentMember.profilePicture);
+  const [showDpLightbox, setShowDpLightbox] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [membership, setMembership] = useState(currentMember.latestMembership || null);
   const [loadingMembership, setLoadingMembership] = useState(!currentMember.latestMembership);
+  const [showPayForm, setShowPayForm] = useState(false);
+  const [paySaving, setPaySaving] = useState(false);
+  const [payError, setPayError] = useState('');
+  const [paySuccess, setPaySuccess] = useState('');
+  const [payForm, setPayForm] = useState({
+    paymentMethod: 'cash',
+    amount: '',
+    paymentDate: new Date().toISOString().slice(0, 10),
+    notes: '',
+    cashReceived: false,
+  });
   const fileInputRef = useRef(null);
   const modalRef = useRef(null);
 
@@ -171,11 +185,12 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
     : '';
 
   const handlePhotoUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     setUploading(true);
     setUploadError('');
     try {
+      const file = await compressImageIfNeeded(rawFile);
       const formDataUpload = new FormData();
       formDataUpload.append('avatar', file);
       const res = await api.post(`/members/${currentMember._id}/avatar`, formDataUpload, {
@@ -189,7 +204,7 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
         onUpdate?.(updated);
       }
     } catch (err) {
-      setUploadError(err.response?.data?.error || 'Failed to upload photo');
+      setUploadError(err.response?.data?.error || err.message || 'Failed to upload photo');
     } finally {
       setUploading(false);
     }
@@ -284,7 +299,9 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
               <img
                 src={profilePic}
                 alt={currentMember.fullName}
-                className="member-profile-avatar-img"
+                className="member-profile-avatar-img dp-clickable-avatar"
+                title="Click to view full photo"
+                onClick={() => setShowDpLightbox(true)}
                 onError={() => setImgError(true)}
               />
             ) : (
@@ -696,6 +713,187 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                           <span>{daysInfo}</span>
                         </div>
                       )}
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '12px' }}>
+                          <span>
+                            <span style={{ color: 'rgba(255,255,255,0.55)' }}>Total: </span>
+                            <strong style={{ color: '#fff' }}>₹{Number(membership.totalAmount ?? 0).toLocaleString('en-IN')}</strong>
+                          </span>
+                          <span>
+                            <span style={{ color: 'rgba(255,255,255,0.55)' }}>Paid: </span>
+                            <strong style={{ color: '#4ade80' }}>₹{Number(membership.amountPaid ?? 0).toLocaleString('en-IN')}</strong>
+                          </span>
+                          <span>
+                            <span style={{ color: 'rgba(255,255,255,0.55)' }}>Pending: </span>
+                            <strong style={{ color: Number(membership.pendingAmount || 0) > 0 ? '#f87171' : '#4ade80' }}>
+                              ₹{Number(membership.pendingAmount ?? 0).toLocaleString('en-IN')}
+                            </strong>
+                          </span>
+                        </div>
+                        {canEdit && Number(membership.pendingAmount || 0) > 0 && (
+                          <button
+                            type="button"
+                            className="lime-btn"
+                            style={{ padding: '7px 14px', fontSize: '12px' }}
+                            onClick={() => {
+                              setPayError('');
+                              setPaySuccess('');
+                              setPayForm({
+                                paymentMethod: 'cash',
+                                amount: String(membership.pendingAmount ?? ''),
+                                paymentDate: new Date().toISOString().slice(0, 10),
+                                notes: '',
+                                cashReceived: false,
+                              });
+                              setShowPayForm((v) => !v);
+                            }}
+                          >
+                            <CreditCard size={13} />
+                            <span>{showPayForm ? 'Hide Payment Form' : 'Update / Record Payment'}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {paySuccess && (
+                        <div style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.35)', color: '#4ade80', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Check size={14} /> {paySuccess}
+                        </div>
+                      )}
+
+                      {canEdit && showPayForm && Number(membership.pendingAmount || 0) > 0 && (
+                        <div
+                          style={{
+                            marginTop: '12px',
+                            padding: '14px',
+                            borderRadius: '12px',
+                            background: 'rgba(255,255,255,0.03)',
+                            border: '1px solid rgba(198,255,0,0.25)',
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                            gap: '10px',
+                          }}
+                        >
+                          {payError && (
+                            <div style={{ gridColumn: '1 / -1', padding: '8px 10px', borderRadius: '8px', background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.35)', color: '#f87171', fontSize: '12px' }}>
+                              {payError}
+                            </div>
+                          )}
+                          <label className="form-field-group">
+                            <span className="form-field-label">Payment Method</span>
+                            <select
+                              value={payForm.paymentMethod}
+                              onChange={(e) => setPayForm((p) => ({ ...p, paymentMethod: e.target.value }))}
+                              style={{ height: '38px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.16)', background: '#101410', color: '#fff', padding: '0 10px', fontSize: '13px' }}
+                            >
+                              <option value="cash">Cash</option>
+                              <option value="upi">UPI</option>
+                              <option value="card">Card</option>
+                            </select>
+                          </label>
+                          <label className="form-field-group">
+                            <span className="form-field-label">Amount (INR)</span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={Number(membership.pendingAmount || 0)}
+                              step="any"
+                              value={payForm.amount}
+                              onWheel={(e) => e.currentTarget.blur()}
+                              onChange={(e) => setPayForm((p) => ({ ...p, amount: e.target.value }))}
+                              style={{ height: '38px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.16)', background: '#101410', color: '#fff', padding: '0 10px', fontSize: '13px' }}
+                            />
+                          </label>
+                          <label className="form-field-group">
+                            <span className="form-field-label">Payment Date</span>
+                            <input
+                              type="date"
+                              value={payForm.paymentDate}
+                              onChange={(e) => setPayForm((p) => ({ ...p, paymentDate: e.target.value }))}
+                              style={{ height: '38px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.16)', background: '#101410', color: '#fff', padding: '0 10px', fontSize: '13px', colorScheme: 'dark' }}
+                            />
+                          </label>
+                          <label className="form-field-group">
+                            <span className="form-field-label">Notes / Reference</span>
+                            <input
+                              type="text"
+                              value={payForm.notes}
+                              onChange={(e) => setPayForm((p) => ({ ...p, notes: e.target.value }))}
+                              placeholder="Optional reference"
+                              style={{ height: '38px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.16)', background: '#101410', color: '#fff', padding: '0 10px', fontSize: '13px' }}
+                            />
+                          </label>
+                          <label style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'rgba(255,255,255,0.85)', cursor: 'pointer' }}>
+                            <input
+                              type="checkbox"
+                              checked={payForm.cashReceived}
+                              onChange={(e) => setPayForm((p) => ({ ...p, cashReceived: e.target.checked }))}
+                            />
+                            <span>I confirm payment has been received</span>
+                          </label>
+                          <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                            <button
+                              type="button"
+                              className="outline-btn"
+                              style={{ padding: '7px 14px', fontSize: '12px' }}
+                              disabled={paySaving}
+                              onClick={() => setShowPayForm(false)}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              className="lime-btn"
+                              style={{ padding: '7px 14px', fontSize: '12px' }}
+                              disabled={paySaving}
+                              onClick={async () => {
+                                const amt = Number(payForm.amount);
+                                if (!Number.isFinite(amt) || amt <= 0) {
+                                  setPayError('Enter a valid payment amount greater than 0.');
+                                  return;
+                                }
+                                if (!payForm.cashReceived) {
+                                  setPayError('Please confirm that the payment has been received.');
+                                  return;
+                                }
+                                setPaySaving(true);
+                                setPayError('');
+                                try {
+                                  const memberId = currentMember._id || currentMember.id;
+                                  await api.post('/payments', {
+                                    memberId,
+                                    membershipId: membership._id,
+                                    paymentMethod: payForm.paymentMethod,
+                                    amount: amt,
+                                    paymentDate: payForm.paymentDate || undefined,
+                                    notes: payForm.notes?.trim() || undefined,
+                                    cashReceived: true,
+                                  });
+                                  const histRes = await api.get(`/memberships/history/${memberId}`);
+                                  const latest = histRes.data?.data?.[0] || membership;
+                                  setMembership(latest);
+                                  const updatedMember = {
+                                    ...currentMember,
+                                    latestMembership: latest,
+                                    membershipStatus: latest.status === 'active' ? 'active' : currentMember.membershipStatus,
+                                  };
+                                  setCurrentMember(updatedMember);
+                                  onUpdate?.(updatedMember);
+                                  setShowPayForm(false);
+                                  setPaySuccess(`Payment of ₹${amt.toLocaleString('en-IN')} recorded.`);
+                                } catch (err) {
+                                  setPayError(err.response?.data?.error || 'Failed to record payment');
+                                } finally {
+                                  setPaySaving(false);
+                                }
+                              }}
+                            >
+                              {paySaving ? <Loader2 size={13} className="spin" /> : <Check size={13} />}
+                              <span>{paySaving ? 'Saving...' : 'Confirm Payment'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="member-plan-empty-banner">
@@ -805,6 +1003,12 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
           </>
         )}
       </article>
+      <AvatarLightbox
+        src={showDpLightbox && !imgError ? profilePic : null}
+        title={currentMember.fullName}
+        subtitle={currentMember.memberId || 'Member Profile'}
+        onClose={() => setShowDpLightbox(false)}
+      />
     </div >
   );
 }

@@ -341,7 +341,14 @@ exports.submitSelection = async (req, res, next) => {
     if (!draft.healthDetails?.height || !draft.healthDetails?.weight) {
       throw makeError('Complete health and fitness details before selecting a plan.');
     }
-    const { planId, planIds, slotId, trainerId } = req.body;
+    const { planId, planIds, slotId, trainerId, startDate } = req.body;
+    let parsedStartDate = null;
+    if (startDate) {
+      parsedStartDate = new Date(startDate);
+      if (Number.isNaN(parsedStartDate.getTime())) {
+        throw makeError('Provide a valid service start date.');
+      }
+    }
     const rawPlanIds = Array.isArray(planIds) && planIds.length > 0
       ? planIds
       : (planId ? [planId] : []);
@@ -382,6 +389,7 @@ exports.submitSelection = async (req, res, next) => {
       plans: selectedPlans.map((p) => p._id),
       slot: slot._id,
       trainer: trainer?._id,
+      ...(parsedStartDate ? { startDate: parsedStartDate } : {}),
     };
     await draft.save();
     res.status(200).json({
@@ -451,7 +459,7 @@ exports.completeRegistration = async (req, res, next) => {
           registrationStatus: 'pending_payment',
           membershipStatus: 'none',
         }], { session });
-        const startDate = new Date();
+        const startDate = draft.selection.startDate ? new Date(draft.selection.startDate) : new Date();
         const endDate = addMonthsClamped(startDate, maxPackageDuration);
         const credits = initializeMembershipCredits(startDate, endDate);
         const [membership] = await MemberMembership.create([{

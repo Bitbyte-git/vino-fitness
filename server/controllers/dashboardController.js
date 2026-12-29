@@ -294,7 +294,6 @@ exports.getMemberDashboard = async (req, res, next) => {
       member: memberProfile._id,
       status: 'active',
       paymentStatus: { $in: ['paid', 'partial'] },
-      startDate: { $lte: new Date() },
       endDate: { $gte: new Date() },
     }).populate('membershipPlan');
 

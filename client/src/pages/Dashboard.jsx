@@ -2,6 +2,7 @@ import Operations from './Operations';
 import Biometrics from './Biometrics';
 import AddOldMember from './AddOldMember';
 import { Brand } from '../components/Brand';
+import AvatarLightbox from '../components/AvatarLightbox';
 import { DashboardContentSkeleton } from '../components/Skeleton';
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -434,6 +435,7 @@ function ChartLegend({ data }) {
 }
 
 function MemberOverview({ user, stats, onNavigate }) {
+  const [dpPreview, setDpPreview] = useState(null);
   const membership = stats?.membership;
   const pendingMembership = stats?.pendingMembership;
   const payableMembership = (!membership && pendingMembership)
@@ -459,10 +461,14 @@ function MemberOverview({ user, stats, onNavigate }) {
       {payableMembership && dueBalance > 0 && (
         <div
           className="table-card"
+          className="member-payment-banner"
           style={{
             border: '1px solid rgba(198, 255, 0, 0.35)',
             background: 'linear-gradient(135deg, rgba(198, 255, 0, 0.08), rgba(20, 22, 18, 0.95))',
             padding: '20px 22px',
+            borderRadius: '16px',
+            background: 'linear-gradient(135deg, rgba(198, 255, 0, 0.08), rgba(20, 22, 18, 0.96))',
+            padding: '20px 24px',
             marginBottom: '18px',
             display: 'flex',
             flexWrap: 'wrap',
@@ -471,14 +477,14 @@ function MemberOverview({ user, stats, onNavigate }) {
             gap: '16px',
           }}
         >
-          <div style={{ flex: '1 1 320px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.1em', color: 'var(--color-primary, #C6FF00)' }}>
+          <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+            <span style={{ display: 'inline-block', fontSize: '11px', fontWeight: 700, letterSpacing: '0.1em', color: 'var(--color-primary, #C6FF00)' }}>
               {membership ? 'INSTALMENT DUE • PAY AT RECEPTION' : 'PAYMENT PENDING • PAY AT GYM RECEPTION'}
             </span>
-            <h3 style={{ margin: '6px 0 4px', fontSize: '18px' }}>
+            <h3 style={{ margin: '6px 0 6px', fontSize: '18px', lineHeight: 1.3 }}>
               {membership ? `Remaining balance for ${pendingPlanNames || 'your membership'}` : `Complete payment for ${pendingPlanNames || 'your membership'}`}
             </h3>
-            <p style={{ margin: 0, color: 'var(--muted)', fontSize: '13px' }}>
+            <p style={{ margin: 0, color: 'var(--muted)', fontSize: '13px', lineHeight: 1.5 }}>
               Pending balance:{' '}
               <strong style={{ color: '#fff' }}>{money(dueBalance)}</strong>
               {payableMembership.requestedSlot
@@ -487,7 +493,7 @@ function MemberOverview({ user, stats, onNavigate }) {
               Pay at Gym Reception using <strong style={{ color: '#fff' }}>Cash, UPI, or Card</strong> (full or part payment) to {membership ? 'clear your balance' : 'activate your membership and unlock biometric check-in'}.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', flexShrink: 0 }}>
             <button
               type="button"
               className="outline-btn"
@@ -512,7 +518,7 @@ function MemberOverview({ user, stats, onNavigate }) {
             </div>
           )}
           <p>{membership
-            ? `${new Date(membership.startDate).toLocaleDateString()} — ${new Date(membership.endDate).toLocaleDateString()}`
+            ? `${new Date(membership.startDate) > new Date() ? 'Starts ' : ''}${new Date(membership.startDate).toLocaleDateString()} — ${new Date(membership.endDate).toLocaleDateString()}`
             : pendingMembership
               ? 'Payment required to activate your membership & biometric check-in.'
               : 'Contact reception to review membership options.'}</p>
@@ -558,6 +564,9 @@ function MemberOverview({ user, stats, onNavigate }) {
               <img
                 src={member.profilePicture}
                 alt={member?.fullName || 'Profile'}
+                className="dp-clickable-avatar"
+                title="Click to view full photo"
+                onClick={() => setDpPreview({ src: member.profilePicture, title: member?.fullName || user?.name, subtitle: member?.memberId || 'Member' })}
                 style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--color-primary, #C6FF00)' }}
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
@@ -610,11 +619,18 @@ function MemberOverview({ user, stats, onNavigate }) {
           </button>
         </div>
       </section>
+      <AvatarLightbox
+        src={dpPreview?.src || null}
+        title={dpPreview?.title}
+        subtitle={dpPreview?.subtitle}
+        onClose={() => setDpPreview(null)}
+      />
     </div>
   );
 }
 
 function MemberTable({ compact = false, rows = [], onViewAll }) {
+  const [dpPreview, setDpPreview] = useState(null);
   return (
     <section className="table-card">
       <div className="card-head">
@@ -642,6 +658,9 @@ function MemberTable({ compact = false, rows = [], onViewAll }) {
                       <img
                         src={m.profilePicture}
                         alt={m.fullName || 'Member'}
+                        className="dp-clickable-avatar"
+                        title="Click to view full photo"
+                        onClick={() => setDpPreview({ src: m.profilePicture, title: m.fullName || 'Member', subtitle: m.memberId || m._id })}
                         style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--color-primary, #C6FF00)', flexShrink: 0 }}
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';
@@ -664,6 +683,12 @@ function MemberTable({ compact = false, rows = [], onViewAll }) {
           </tbody>
         </table>
       </div>
+      <AvatarLightbox
+        src={dpPreview?.src || null}
+        title={dpPreview?.title}
+        subtitle={dpPreview?.subtitle}
+        onClose={() => setDpPreview(null)}
+      />
     </section>
   );
 }

@@ -120,8 +120,42 @@ exports.getPayments = async (req, res, next) => {
     }
     const payments = await Payment.find(query)
       .populate('member', 'memberId fullName mobileNumber')
-      .populate('membership', 'startDate endDate pendingAmount totalAmount amountPaid paymentStatus status')
-      .sort({ paymentDate: -1 });
+      .populate({
+        path: 'membership',
+        select: 'startDate endDate pendingAmount totalAmount amountPaid paymentStatus status membershipPlan packagePlans requestedSlot',
+        populate: [
+          { path: 'membershipPlan', select: 'name duration' },
+          { path: 'packagePlans', select: 'name duration' },
+          { path: 'requestedSlot', select: 'name startTime endTime' },
+        ],
+      })
+      .sort({ paymentDate: -1 })
+      .lean();
+
+    // Fallback: attach active slot allocation if membership.requestedSlot is not set
+    const memberIdsNeedingSlot = [...new Set(
+      payments
+        .filter((p) => p.member?._id && !p.membership?.requestedSlot)
+        .map((p) => String(p.member._id))
+    )];
+    if (memberIdsNeedingSlot.length > 0) {
+      const MemberSlotAllocation = require('../models/MemberSlotAllocation');
+      const allocations = await MemberSlotAllocation.find({
+        member: { $in: memberIdsNeedingSlot },
+        status: 'active',
+      })
+        .populate('timeSlot', 'name startTime endTime')
+        .lean();
+      const slotByMember = new Map(allocations.map((a) => [String(a.member), a.timeSlot]));
+      for (const p of payments) {
+        if (p.member?._id && !p.membership?.requestedSlot) {
+          const fallbackSlot = slotByMember.get(String(p.member._id));
+          if (fallbackSlot) {
+            p.allocatedSlot = fallbackSlot;
+          }
+        }
+      }
+    }
 
     res.status(200).json({
       success: true,
@@ -381,7 +415,7 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
           }
           membership.status = 'active';
           if (membership.action === 'new_membership') {
-            membership.startDate = effectivePaymentDate;
+            membership.startDate = membership.startDate || effectivePaymentDate;
             let effectiveDuration = plan.duration;
             if (membership.packagePlans?.length > 1) {
               const pkgPlans = await MembershipPlan.find({ _id: { $in: membership.packagePlans } }).session(session);
@@ -481,7 +515,6 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
 
         const membershipIsCurrent = membership.status === 'active' &&
           ['paid', 'partial'].includes(membership.paymentStatus) &&
-          membership.startDate <= new Date() &&
           membership.endDate >= new Date();
         if ((wasPending || fullyPaid) && membershipIsCurrent) {
           if (member.registrationStatus === 'pending_payment') {

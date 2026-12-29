@@ -111,7 +111,7 @@ exports.createMembership = async (req, res, next) => {
       }
       req.body.memberId = ownMember._id.toString();
     }
-    const { memberId, planId, slotId, trainerId, action } = req.body;
+    const { memberId, planId, slotId, trainerId, action, startDate: requestedStartDate, discountAmount: rawDiscount, discountReason } = req.body;
     if (action && action !== 'new_membership') {
       return res.status(400).json({ success: false, error: 'Use the renewal or change endpoint for this membership action' });
     }
@@ -154,7 +154,10 @@ exports.createMembership = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Trainer must be active and have active availability' });
     }
 
-    const startDate = new Date();
+    const startDate = requestedStartDate ? new Date(requestedStartDate) : new Date();
+    if (Number.isNaN(startDate.getTime())) {
+      return res.status(400).json({ success: false, error: 'Invalid service start date' });
+    }
     const endDate = addMonthsClamped(startDate, plan.duration);
     const credits = initializeMembershipCredits(startDate, endDate);
 
@@ -167,7 +170,18 @@ exports.createMembership = async (req, res, next) => {
         ? Math.max(0, Number(admissionSetting.value))
         : 500;
     }
-    const totalWithAdmission = Math.round((Number(plan.price || 0) + admissionFee) * 100) / 100;
+    const grossTotal = Math.round((Number(plan.price || 0) + admissionFee) * 100) / 100;
+    let discountAmount = 0;
+    if (['admin', 'reception'].includes(req.user?.role) && rawDiscount !== undefined && rawDiscount !== '') {
+      discountAmount = Math.round(Number(rawDiscount) * 100) / 100;
+      if (!Number.isFinite(discountAmount) || discountAmount < 0) {
+        return res.status(400).json({ success: false, error: 'Invalid discount amount' });
+      }
+      if (discountAmount > grossTotal) {
+        return res.status(400).json({ success: false, error: 'Discount amount cannot exceed total fee' });
+      }
+    }
+    const netTotal = Math.max(0, Math.round((grossTotal - discountAmount) * 100) / 100);
 
     // Create membership
     const membership = await MemberMembership.create({
@@ -176,11 +190,13 @@ exports.createMembership = async (req, res, next) => {
       startDate,
       endDate,
       ...credits,
-      status: 'pending',
-      paymentStatus: 'pending',
+      status: netTotal === 0 ? 'active' : 'pending',
+      paymentStatus: netTotal === 0 ? 'paid' : 'pending',
       admissionFee,
-      totalAmount: totalWithAdmission,
-      pendingAmount: totalWithAdmission,
+      discountAmount,
+      discountReason: discountAmount > 0 && discountReason ? String(discountReason).trim() : undefined,
+      totalAmount: netTotal,
+      pendingAmount: netTotal,
       action: 'new_membership',
     });
 
@@ -220,7 +236,7 @@ exports.renewMembership = async (req, res, next) => {
       return res.status(409).json({ success: false, error: 'This member already has an unpaid membership request' });
     }
 
-    const { planId } = req.body;
+    const { planId, discountAmount: rawDiscount, discountReason } = req.body;
     const plan = await MembershipPlan.findOne({ _id: planId, status: 'active' });
     
     if (!plan) {
@@ -253,6 +269,19 @@ exports.renewMembership = async (req, res, next) => {
     const endDate = addMonthsClamped(startDate, plan.duration);
     const credits = initializeMembershipCredits(startDate, endDate);
 
+    const grossTotal = Math.round(Number(plan.price || 0) * 100) / 100;
+    let discountAmount = 0;
+    if (['admin', 'reception'].includes(req.user?.role) && rawDiscount !== undefined && rawDiscount !== '') {
+      discountAmount = Math.round(Number(rawDiscount) * 100) / 100;
+      if (!Number.isFinite(discountAmount) || discountAmount < 0) {
+        return res.status(400).json({ success: false, error: 'Invalid discount amount' });
+      }
+      if (discountAmount > grossTotal) {
+        return res.status(400).json({ success: false, error: 'Discount amount cannot exceed plan fee' });
+      }
+    }
+    const netTotal = Math.max(0, Math.round((grossTotal - discountAmount) * 100) / 100);
+
     // Create new membership
     const newMembership = await MemberMembership.create({
       member: existingMembership.member,
@@ -260,10 +289,12 @@ exports.renewMembership = async (req, res, next) => {
       startDate,
       endDate,
       ...credits,
-      status: 'pending',
-      paymentStatus: 'pending',
-      totalAmount: plan.price,
-      pendingAmount: plan.price,
+      status: netTotal === 0 ? 'active' : 'pending',
+      paymentStatus: netTotal === 0 ? 'paid' : 'pending',
+      discountAmount,
+      discountReason: discountAmount > 0 && discountReason ? String(discountReason).trim() : undefined,
+      totalAmount: netTotal,
+      pendingAmount: netTotal,
       action: 'renewal',
       requestedSlot: req.body.slotId,
       requestedTrainer: req.body.trainerId,

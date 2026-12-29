@@ -17936,3 +17936,317 @@ svg.icon-danger {
     flex-shrink: 0 !important;
   }
 }
+
+/* =========================================================
+   Add Old / Existing Member Form (.old-member-form)
+   ========================================================= */
+.old-member-form {
+  padding: 28px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.old-member-section {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 22px;
+}
+
+.old-member-section-title {
+  margin: 0 0 18px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #f4f7f1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.old-member-section-title svg {
+  color: var(--lime, #c6ff00);
+  flex-shrink: 0;
+}
+
+.old-member-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px 18px;
+}
+
+.old-member-form input:not([type="checkbox"]):not([type="radio"]),
+.old-member-form select,
+.old-member-form textarea {
+  width: 100%;
+  height: 46px;
+  border: 1px solid var(--input-border, rgba(255, 255, 255, 0.14));
+  border-radius: 10px;
+  background: var(--input-bg, #111510);
+  color: var(--input-text, #f4f7f1);
+  padding: 0 14px;
+  font-size: 14px;
+  color-scheme: dark;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.old-member-form input::placeholder,
+.old-member-form textarea::placeholder {
+  color: rgba(255, 255, 255, 0.36);
+}
+
+.old-member-form select option {
+  background: #121611;
+  color: #f4f7f1;
+}
+
+.old-member-form input:not([type="checkbox"]):not([type="radio"]):focus,
+.old-member-form select:focus,
+.old-member-form textarea:focus {
+  outline: none;
+  border-color: var(--input-border-focus, rgba(198, 255, 0, 0.7));
+  box-shadow: 0 0 0 3px var(--input-focus-ring, rgba(198, 255, 0, 0.14));
+}
+
+.old-member-form input:disabled,
+.old-member-form select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.old-member-form input:not([type="range"]):user-invalid,
+.old-member-form select:user-invalid {
+  border-color: rgba(248, 113, 113, 0.7);
+}
+
+.old-member-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(198, 255, 0, 0.06), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(198, 255, 0, 0.2);
+}
+
+.old-member-summary-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+}
+
+.old-member-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.old-member-stat span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.old-member-stat strong {
+  font-size: 16px;
+  font-weight: 700;
+  color: #f4f7f1;
+}
+
+@media (max-width: 640px) {
+  .old-member-form {
+    padding: 16px !important;
+    gap: 16px;
+  }
+
+  .old-member-section {
+    padding: 16px;
+  }
+
+  .old-member-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .old-member-summary-bar .lime-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* =========================================================
+   WhatsApp-style Profile Photo Lightbox (<dialog>)
+   ========================================================= */
+.dp-lightbox-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: min(92vw, 520px);
+  max-height: 90vh;
+  overflow: visible;
+  color: #f4f7f1;
+}
+
+.dp-lightbox-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.dp-lightbox-dialog::backdrop {
+  background: rgba(5, 7, 5, 0.88);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.dp-lightbox-card {
+  background: #101410;
+  border: 1px solid rgba(198, 255, 0, 0.28);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+}
+
+.dp-lightbox-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dp-lightbox-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dp-lightbox-title-wrap strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dp-lightbox-title-wrap span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.dp-lightbox-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.dp-lightbox-close:hover {
+  background: rgba(198, 255, 0, 0.16);
+  border-color: rgba(198, 255, 0, 0.5);
+}
+
+.dp-lightbox-media {
+  background: #070907;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.dp-lightbox-media img {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.dp-clickable-avatar {
+  cursor: zoom-in;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dp-clickable-avatar:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 2px rgba(198, 255, 0, 0.55);
+}
+
+/* =========================================================
+   Table Column Header Filters (.table-filter-row)
+   ========================================================= */
+.table-filter-row th {
+  padding: 6px 10px 10px !important;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  vertical-align: middle;
+}
+
+.th-filter-input,
+.th-filter-select {
+  width: 100%;
+  min-width: 90px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #101410;
+  color: #f4f7f1;
+  font-size: 12px;
+  font-weight: 500;
+  color-scheme: dark;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.th-filter-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.th-filter-select option {
+  background: #121611;
+  color: #f4f7f1;
+}
+
+.th-filter-input:focus,
+.th-filter-select:focus {
+  outline: none;
+  border-color: rgba(198, 255, 0, 0.65);
+  box-shadow: 0 0 0 2px rgba(198, 255, 0, 0.15);
+}
+
+.th-filter-clear {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(198, 255, 0, 0.35);
+  background: rgba(198, 255, 0, 0.08);
+  color: #c6ff00;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.th-filter-clear:hover {
+  background: rgba(198, 255, 0, 0.18);
+}

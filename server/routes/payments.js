@@ -22,7 +22,7 @@ const {
 router.get('/public/:id/receipt-pdf', downloadReceiptPdf);
 
 // Specific routes first
-router.post('/online', protect, processOnlinePayment);
+router.post('/online', protect, auditLogger('online_payment', 'payment'), processOnlinePayment);
 router.get('/pending-dues', protect, authorize('admin', 'reception'), getPendingDues);
 router.get('/revenue', protect, authorize('admin'), getRevenueReport);
 router.get('/member/:memberId', protect, authorizeMemberParam('memberId', { allowTrainer: false }), getMemberPayments);

@@ -7,6 +7,7 @@ import PaymentReceipt from '../components/PaymentReceipt';
 import MemberProfileModal from '../components/MemberProfileModal';
 import MemberFingerprintModal from '../components/MemberFingerprintModal';
 import MemberPlanModal from '../components/MemberPlanModal';
+import AvatarLightbox from '../components/AvatarLightbox';
 import { TableSkeleton } from '../components/Skeleton';
 // AttendanceKiosk biometric scanner delegated to standalone Kiosk (/kiosk)
 import AttendancePopup from '../components/AttendancePopup';
@@ -26,31 +27,41 @@ const person = [field('fullName', 'Full name'), field('mobileNumber', 'Mobile nu
 const profileFields = [...person, field('address', 'Address'), field('emergencyContactName', 'Emergency contact'), field('emergencyContactPhone', 'Emergency phone', 'tel'), field('height', 'Height (cm)', 'number'), field('weight', 'Weight (kg)', 'number')];
 const modules = {
   members: { url: '/members', key: 'members', columns: ['fullName', 'memberId', 'mobileNumber', 'registrationStatus', 'membershipStatus'], edit: profileFields },
-  trainers: { url: '/trainers', key: 'trainers', columns: ['fullName', 'gender', 'specialization', 'experience', 'convenientTimings', 'status'],
+  trainers: {
+    url: '/trainers', key: 'trainers', columns: ['fullName', 'gender', 'specialization', 'experience', 'convenientTimings', 'status'],
     create: [...person, field('gender', 'Gender', 'select', ['male', 'female', 'other']), field('email', 'Email', 'email'), field('password', 'Initial password (8–72 characters)', 'password'), field('specialization', 'Specialization'), field('experience', 'Experience in years', 'number'), field('workingDays', 'Working days', 'days'), field('convenientTimings', 'Convenient timings', 'checks', ['morning', 'afternoon', 'evening'])],
-    edit: [...person, field('gender', 'Gender', 'select', ['male', 'female', 'other']), field('specialization', 'Specialization'), field('experience', 'Experience in years', 'number'), field('workingDays', 'Working days', 'days'), field('convenientTimings', 'Convenient timings', 'checks', ['morning', 'afternoon', 'evening'])] },
-  plans: { url: '/membership-plans', columns: ['name', 'duration', 'price', 'status'],
+    edit: [...person, field('gender', 'Gender', 'select', ['male', 'female', 'other']), field('specialization', 'Specialization'), field('experience', 'Experience in years', 'number'), field('workingDays', 'Working days', 'days'), field('convenientTimings', 'Convenient timings', 'checks', ['morning', 'afternoon', 'evening'])]
+  },
+  plans: {
+    url: '/membership-plans', columns: ['name', 'duration', 'price', 'status'],
     create: [field('name', 'Plan name'), field('description', 'Description'), field('duration', 'Duration in months', 'number'), field('price', 'Price (INR)', 'number'), field('facilities', 'Included services (comma separated)', 'list')],
-    edit: [field('name', 'Plan name'), field('description', 'Description'), field('duration', 'Duration in months', 'number'), field('price', 'Price (INR)', 'number'), field('facilities', 'Included services (comma separated)', 'list'), field('status', 'Status', 'select', ['active', 'inactive'])] },
-  memberships: { url: '/memberships', columns: ['member', 'membershipPlan', 'startDate', 'endDate', 'pendingAmount', 'status', 'paymentStatus'], create: [member, plan, slot] },
-  membership: { url: '/memberships', columns: ['membershipPlan', 'startDate', 'endDate', 'pendingAmount', 'status', 'paymentStatus'], create: [plan, slot, field('trainerId', 'Trainer (leave blank for none)', 'trainers', true)] },
+    edit: [field('name', 'Plan name'), field('description', 'Description'), field('duration', 'Duration in months', 'number'), field('price', 'Price (INR)', 'number'), field('facilities', 'Included services (comma separated)', 'list'), field('status', 'Status', 'select', ['active', 'inactive'])]
+  },
+  memberships: { url: '/memberships', columns: ['member', 'membershipPlan', 'startDate', 'endDate', 'pendingAmount', 'status', 'paymentStatus'], create: [member, plan, slot, { ...field('startDate', 'Service start date', 'date'), optional: true }, { ...field('discountAmount', 'Fee reduction / Discount (INR)', 'number'), optional: true }, { ...field('discountReason', 'Discount reason / note'), optional: true }] },
+  membership: { url: '/memberships', columns: ['membershipPlan', 'startDate', 'endDate', 'pendingAmount', 'status', 'paymentStatus'], create: [plan, slot, field('trainerId', 'Trainer (leave blank for none)', 'trainers', true), { ...field('startDate', 'Service start date', 'date'), optional: true }] },
   attendance: { url: '/attendance', columns: ['member', 'sessionName', 'checkInTime', 'checkOutTime', 'duration', 'attendanceStatus', 'deviceId'] },
   payments: { url: '/payments', columns: ['member', 'transactionId', 'amount', 'paymentMethod', 'paymentStatus', 'whatsappStatus', 'paymentDate'] },
   allocations: { url: '/trainer-allocations', columns: ['member', 'trainer', 'startDate', 'endDate', 'status'], create: [member, trainer, field('notes', 'Notes', 'optional')] },
   slotAllocations: { url: '/time-slots/allocations', columns: ['member', 'timeSlot', 'startDate', 'endDate', 'status'] },
-  slots: { url: '/time-slots', columns: ['name', 'startTime', 'endTime', 'currentCapacity', 'maxCapacity', 'status'],
+  slots: {
+    url: '/time-slots', columns: ['name', 'startTime', 'endTime', 'currentCapacity', 'maxCapacity', 'status'],
     create: [field('name', 'Slot name'), ...times, field('maxCapacity', 'Maximum members', 'number')],
-    edit: [field('name', 'Slot name'), ...times, field('maxCapacity', 'Maximum members', 'number'), field('status', 'Status', 'select', ['active', 'inactive'])] },
-  hours: { url: '/gym-timings', columns: ['dayOfWeek', 'isOpen', 'openTime', 'closeTime'],
+    edit: [field('name', 'Slot name'), ...times, field('maxCapacity', 'Maximum members', 'number'), field('status', 'Status', 'select', ['active', 'inactive'])]
+  },
+  hours: {
+    url: '/gym-timings', columns: ['dayOfWeek', 'isOpen', 'openTime', 'closeTime'],
     create: [day, field('isOpen', 'Open this day', 'checkbox'), field('openTime', 'Opening time', 'time'), field('closeTime', 'Closing time', 'time'), field('sessions', 'Open sessions', 'sessions')],
-    edit: [day, field('isOpen', 'Open this day', 'checkbox'), field('openTime', 'Opening time', 'time'), field('closeTime', 'Closing time', 'time'), field('sessions', 'Open sessions', 'sessions')] },
-  availability: { url: '/trainer-availabilities', columns: ['trainer', 'dayOfWeek', 'startTime', 'endTime', 'breakStartTime', 'breakEndTime', 'maxClients', 'isActive'],
+    edit: [day, field('isOpen', 'Open this day', 'checkbox'), field('openTime', 'Opening time', 'time'), field('closeTime', 'Closing time', 'time'), field('sessions', 'Open sessions', 'sessions')]
+  },
+  availability: {
+    url: '/trainer-availabilities', columns: ['trainer', 'dayOfWeek', 'startTime', 'endTime', 'breakStartTime', 'breakEndTime', 'maxClients', 'isActive'],
     create: [trainer, day, ...times, field('maxClients', 'Maximum clients', 'number'), { ...field('breakStartTime', 'Break start', 'time'), optional: true }, { ...field('breakEndTime', 'Break end', 'time'), optional: true }],
-    edit: [day, ...times, field('maxClients', 'Maximum clients', 'number'), { ...field('breakStartTime', 'Break start', 'time'), optional: true }, { ...field('breakEndTime', 'Break end', 'time'), optional: true }, field('isActive', 'Available', 'checkbox')] },
+    edit: [day, ...times, field('maxClients', 'Maximum clients', 'number'), { ...field('breakStartTime', 'Break start', 'time'), optional: true }, { ...field('breakEndTime', 'Break end', 'time'), optional: true }, field('isActive', 'Available', 'checkbox')]
+  },
   notifications: { url: '/notifications', columns: ['title', 'member', 'message', 'isRead', 'createdAt'] },
   settings: { url: '/settings', key: 'settings', columns: ['key', 'value', 'category', 'description'] },
   users: { url: '/users', key: 'users', columns: ['email', 'role', 'isActive', 'lastLogin'], create: [field('email', 'Email', 'email'), field('password', 'Initial password (12?72 characters)', 'password'), field('role', 'Role', 'select', ['admin', 'reception'])] },
-  audit: { url: '/audit-logs', key: 'logs', columns: ['user', 'action', 'entityType', 'timestamp'] },
+  audit: { url: '/audit-logs', key: 'logs', columns: ['user', 'action', 'entityType', 'changes', 'ipAddress', 'timestamp'] },
   coach: { url: '/trainer-allocations', columns: ['trainer', 'startDate', 'status'] },
   schedule: { url: '/time-slots', columns: ['timeSlot', 'startDate', 'endDate', 'status'] },
   profile: { url: '/members/profile', columns: ['fullName', 'memberId', 'mobileNumber', 'height', 'weight', 'fitnessGoal'], edit: profileFields },
@@ -178,8 +189,9 @@ const unpack = (data, key) => Array.isArray(data) ? data : key && Array.isArray(
 const csvCell = value => '"' + String(value ?? '').replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""') + '"';
 const filterableSections = ['members', 'trainers', 'memberships', 'membership', 'attendance', 'payments', 'slots', 'slotAllocations', 'allocations', 'users'];
 
-function MemberAvatarCell({ picture, name, pType = 'member', className = '' }) {
+function MemberAvatarCell({ picture, name, pType = 'member', className = '', onPreview }) {
   const [imgError, setImgError] = useState(false);
+  const [dpOpen, setDpOpen] = useState(false);
   const prevPicRef = useRef(picture);
 
   if (prevPicRef.current !== picture) {
@@ -193,12 +205,27 @@ function MemberAvatarCell({ picture, name, pType = 'member', className = '' }) {
 
   if (picture && !imgError) {
     return (
-      <img
-        src={picture}
-        alt={name || 'Profile'}
-        className={`attendance-avatar-img-sm ${className}`.trim()}
-        onError={() => setImgError(true)}
-      />
+      <>
+        <img
+          src={picture}
+          alt={name || 'Profile'}
+          className={`attendance-avatar-img-sm dp-clickable-avatar ${className}`.trim()}
+          title="Click to view full photo"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onPreview) onPreview({ src: picture, title: name });
+            else setDpOpen(true);
+          }}
+          onError={() => setImgError(true)}
+        />
+        {!onPreview && (
+          <AvatarLightbox
+            src={dpOpen ? picture : null}
+            title={name || 'Profile Photo'}
+            onClose={() => setDpOpen(false)}
+          />
+        )}
+      </>
     );
   }
 
@@ -357,10 +384,21 @@ export default function Operations({ section, user, query = '' }) {
     biometricStatus: 'all',
   };
   const [filters, setFilters] = useState(initialFilters);
+  const [columnFilters, setColumnFilters] = useState({});
   const [datePreset, setDatePreset] = useState('');
 
   const handleFilterChange = (key, val) => {
     setFilters(prev => ({ ...prev, [key]: val }));
+    setPage(1);
+  };
+
+  const handleColumnFilterChange = (key, val) => {
+    setColumnFilters(prev => {
+      const next = { ...prev };
+      if (!val || val === 'all') delete next[key];
+      else next[key] = val;
+      return next;
+    });
     setPage(1);
   };
 
@@ -400,9 +438,10 @@ export default function Operations({ section, user, query = '' }) {
     setPage(1);
   };
 
-  const activeFilterCount = Object.values(filters).filter(v => v !== 'all').length + (startDate || endDate ? 1 : 0);
+  const activeFilterCount = Object.values(filters).filter(v => v !== 'all').length + Object.keys(columnFilters).length + (startDate || endDate ? 1 : 0);
   const resetAllFilters = () => {
     setFilters(initialFilters);
+    setColumnFilters({});
     setStartDate('');
     setEndDate('');
     setDatePreset('');
@@ -418,6 +457,7 @@ export default function Operations({ section, user, query = '' }) {
     setDetails(null);
     setPlanMember(null);
     setFilters(initialFilters);
+    setColumnFilters({});
     setStartDate('');
     setEndDate('');
     setDatePreset('');
@@ -429,6 +469,12 @@ export default function Operations({ section, user, query = '' }) {
       setLoading(true); setError('');
       try {
         let url = definition?.url;
+        if (section === 'audit' && !isAdmin) {
+          setRows([]);
+          setError('Audit logs are restricted to administrators only.');
+          setLoading(false);
+          return;
+        }
         if (section === 'reports') url = `/reports/${report}`;
         if (user.role === 'trainer' && section === 'members') url = `/trainer-allocations/trainer/${user.profile?._id}`;
         if (user.role === 'trainer' && section === 'availability') url = `/trainer-availabilities/trainer/${user.profile?._id}`;
@@ -671,6 +717,7 @@ export default function Operations({ section, user, query = '' }) {
   };
   const exportRows = () => {
     const isAttendanceExport = section === 'attendance' || (section === 'reports' && reportType === 'attendance');
+    const isPaymentsExport = section === 'payments' || (section === 'reports' && reportType === 'payments');
     let csv;
     if (isAttendanceExport) {
       const headers = [
@@ -719,6 +766,41 @@ export default function Operations({ section, user, query = '' }) {
         return cells.map(csvCell).join(',');
       });
       csv = [headers.map(csvCell).join(','), ...dataLines].join('\r\n');
+    } else if (isPaymentsExport) {
+      const headers = [
+        'S. No', 'Member', 'Contact No', 'Transaction Id',
+        'Amount', 'Payment Method', 'Payment Status',
+        'Whatsapp Status', 'Payment Date', 'Plan', 'Schedule',
+      ];
+      const fmtPayDate = (iso) => iso
+        ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).replace(/\s+/g, '-')
+        : '—';
+      const dataLines = visible.map((row, idx) => {
+        const memberName = row.member?.fullName || (typeof row.member === 'string' ? row.member : '—');
+        const contactNo = row.member?.mobileNumber || '—';
+        const planLabel = row.membership?.packagePlans?.length
+          ? row.membership.packagePlans.map((p) => p.name).join(' + ')
+          : (row.membership?.membershipPlan?.name || '—');
+        const slotObj = row.membership?.requestedSlot || row.allocatedSlot;
+        const scheduleLabel = slotObj
+          ? `${slotObj.name} (${slotObj.startTime} - ${slotObj.endTime})`
+          : '—';
+        const cells = [
+          idx + 1,
+          memberName,
+          contactNo,
+          row.transactionId || '—',
+          valueText(row.amount, 'amount', 'payments'),
+          row.paymentMethod || '—',
+          row.paymentStatus || '—',
+          valueText(row.whatsappStatus, 'whatsappStatus', 'payments'),
+          fmtPayDate(row.paymentDate),
+          planLabel,
+          scheduleLabel,
+        ];
+        return cells.map(csvCell).join(',');
+      });
+      csv = [headers.map(csvCell).join(','), ...dataLines].join('\r\n');
     } else {
       const keys = columns;
       csv = [keys.map(key => csvCell(label(key, section))).join(','), ...visible.map(row => keys.map(key => csvCell(valueText(row[key], key, section))).join(','))].join('\r\n');
@@ -762,6 +844,46 @@ export default function Operations({ section, user, query = '' }) {
   }
   if (filters.role !== 'all') {
     visible = visible.filter(row => (row.role || '').toLowerCase() === filters.role.toLowerCase());
+  }
+  const dateFilterCols = new Set(['startDate', 'endDate', 'paymentDate', 'checkInTime', 'checkOutTime', 'createdAt', 'dateOfBirth', 'attendanceDate']);
+  const selectFilterCols = new Set(['status', 'paymentStatus', 'paymentMethod', 'registrationStatus', 'membershipStatus', 'attendanceStatus', 'gender', 'whatsappStatus', 'role']);
+  const numericFilterCols = new Set(['experience', 'duration', 'maxCapacity', 'currentCapacity', 'maxClients', 'price', 'amount', 'height', 'weight']);
+  for (const [colKey, colVal] of Object.entries(columnFilters)) {
+    if (!colVal || colVal === 'all') continue;
+    const needle = String(colVal).trim().toLowerCase();
+    if (dateFilterCols.has(colKey)) {
+      visible = visible.filter(row => {
+        if (!row[colKey]) return false;
+        const d = new Date(row[colKey]);
+        return !Number.isNaN(d.getTime()) && d.toLocaleDateString('en-CA') === colVal;
+      });
+    } else if (numericFilterCols.has(colKey) && /^\d+(\.\d+)?$/.test(needle)) {
+      const targetNum = Number(needle);
+      visible = visible.filter(row => row[colKey] !== undefined && row[colKey] !== null && Number(row[colKey]) === targetNum);
+    } else if (colKey === 'pendingAmount') {
+      visible = visible.filter(row => {
+        const due = Number(row.pendingAmount || 0);
+        return colVal === 'due' ? due > 0 : due <= 0;
+      });
+    } else if (colKey === 'member') {
+      visible = visible.filter(row => {
+        const m = row.member;
+        const hay = m && typeof m === 'object'
+          ? `${m.fullName || ''} ${m.memberId || ''} ${m.mobileNumber || ''}`.toLowerCase()
+          : valueText(m, colKey, section).toLowerCase();
+        return hay.includes(needle);
+      });
+    } else if (colKey === 'membershipPlan') {
+      visible = visible.filter(row => {
+        const pkg = row.packagePlans?.length ? row.packagePlans.map(p => p.name).join(' ') : '';
+        const hay = `${pkg} ${valueText(row[colKey], colKey, section)}`.toLowerCase();
+        return hay.includes(needle);
+      });
+    } else if (selectFilterCols.has(colKey)) {
+      visible = visible.filter(row => String(row[colKey] ?? '').toLowerCase() === needle);
+    } else {
+      visible = visible.filter(row => valueText(row[colKey], colKey, section).toLowerCase().includes(needle));
+    }
   }
   const PAGE_SIZE = 25;
   const isServerPaginated = Boolean(pagination);
@@ -903,7 +1025,14 @@ export default function Operations({ section, user, query = '' }) {
         add('Change slot', 'patch', `/memberships/${row._id}/selection`, [slot, field('trainerId', 'Trainer (leave blank for none)', 'trainers', true)]);
       }
       if ((staff || user.role === 'member') && row.status !== 'pending') {
-        add('Renew', 'post', `/memberships/${row._id}/renew`, [plan, slot]);
+        add(
+          'Renew',
+          'post',
+          `/memberships/${row._id}/renew`,
+          isAdmin
+            ? [plan, slot, { ...field('discountAmount', 'Fee reduction / Discount (INR)', 'number'), optional: true }, { ...field('discountReason', 'Discount reason / note'), optional: true }]
+            : [plan, slot]
+        );
       }
       if (staff && row.status !== 'pending') {
         if (row.status === 'active') add('Change plan', 'post', `/memberships/${row._id}/change`, [plan, field('action', 'Change', 'select', ['upgrade'])]);
@@ -1348,6 +1477,19 @@ export default function Operations({ section, user, query = '' }) {
       const act = String(value || '').toUpperCase();
       const actClass = act.toLowerCase();
       return <span className={`luxury-audit-badge ${actClass}`}>{act}</span>;
+    }
+    if (section === 'audit' && key === 'changes') {
+      if (!value || typeof value !== 'object') return <span className="text-muted">—</span>;
+      const details = value.details && typeof value.details === 'object' ? value.details : null;
+      const summary = details
+        ? Object.entries(details)
+          .slice(0, 4)
+          .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`)
+          .join(' · ')
+        : (Array.isArray(value.submittedFields) && value.submittedFields.length
+          ? value.submittedFields.join(', ')
+          : (value.path || '—'));
+      return <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.78)' }}>{summary || '—'}</span>;
     }
     if (['startDate', 'endDate'].includes(key)) {
       if (!value) return <span className="text-muted">—</span>;
@@ -2020,34 +2162,34 @@ export default function Operations({ section, user, query = '' }) {
             <div className="attendance-date-range-bar">
               <label className="attendance-date-label">
                 <span className="date-tag">FROM</span>
-                <input aria-label="From date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onClick={calendarOnly}/>
+                <input aria-label="From date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onClick={calendarOnly} />
                 <CalendarDays size={14} className="calendar-icon" />
               </label>
               <span className="date-arrow">→</span>
               <label className="attendance-date-label">
                 <span className="date-tag">TO</span>
-                <input aria-label="To date" type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onClick={calendarOnly}/>
+                <input aria-label="To date" type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} onKeyDown={event => event.preventDefault()} onPaste={event => event.preventDefault()} onClick={calendarOnly} />
                 <CalendarDays size={14} className="calendar-icon" />
               </label>
             </div>
           )}
           <button className="outline-btn reload-btn" onClick={() => setRevision(v => v + 1)}>
-            <RefreshCw size={14}/> Reload
+            <RefreshCw size={14} /> Reload
           </button>
           <button className="outline-btn export-btn" disabled={!visible.length} onClick={exportRows}>
-            <Download size={14}/> Export CSV
+            <Download size={14} /> Export CSV
           </button>
         </div>
 
         <div className="luxury-toolbar-right">
           {section === 'members' && staff && (
             <button className="lime-btn" onClick={() => nav('/register')}>
-              <Plus size={16}/> Register member
+              <Plus size={16} /> Register member
             </button>
           )}
           {definition?.create && createAllowed && (
             <button className="lime-btn" onClick={() => begin('Create ' + label(section), 'post', definition.url, definition.create)}>
-              <Plus size={16}/> Create {label(section)}
+              <Plus size={16} /> Create {label(section)}
             </button>
           )}
           {section === 'availability' && user.role === 'trainer' && (
@@ -2078,7 +2220,7 @@ export default function Operations({ section, user, query = '' }) {
                 }
               )}
             >
-              <Plus size={15}/> Request Working Day
+              <Plus size={15} /> Request Working Day
             </button>
           )}
           {section === 'notifications' && isAdmin && (
@@ -2224,21 +2366,21 @@ export default function Operations({ section, user, query = '' }) {
           <div className="form-grid">{action.fields.map(f => <Fragment key={f.name}>
             {trainerForm && trainerSectionTitles[f.name] && <div className="trainer-form-section"><h3>{trainerSectionTitles[f.name][0]}</h3><p>{trainerSectionTitles[f.name][1]}</p></div>}
             <label className={`operation-field field-${f.name} ${['days', 'checks', 'checkbox'].includes(f.type) ? 'full-width' : ''} ${f.type === 'checkbox' ? 'operation-checkbox-field' : ''}`}>{f.label}
-            {f.type === 'sessions' ? <div className="session-inputs">
-              {(values.sessions || []).map((session, index) => <div className="session-row" key={index}>
-                {['name', 'startTime', 'endTime'].map(key => <input key={key} aria-label={`Session ${index + 1} ${label(key)}`} required type={key === 'name' ? 'text' : 'time'} value={session[key] || ''} onChange={e => setValues({ ...values, sessions: values.sessions.map((current, i) => i === index ? { ...current, [key]: e.target.value } : current) })}/>)}
-                <button type="button" className="outline-btn" onClick={() => setValues({ ...values, sessions: values.sessions.filter((_, i) => i !== index) })}>Remove session</button>
-              </div>)}
-              <button type="button" className="outline-btn" onClick={() => setValues({ ...values, sessions: [...(values.sessions || []), { name: '', startTime: '', endTime: '' }] })}>Add session</button>
-            </div> : f.type === 'readonly' ? <input type="text" readOnly value={values[f.name] ?? ''} style={{ opacity: 0.85, cursor: 'default' }} /> : f.type === 'select' || choices[f.type] ? <select required={f.options !== true} value={values[f.name] || ''} onChange={e => changeField(f, e.target.value)}>
-              <option value="">Select {f.label}</option>{(choices[f.type] || f.options || []).map(option => typeof option === 'string' ? <option key={option} value={option}>{label(option)}</option> :
-                <option key={option._id} value={option._id}>{choiceText(option, f.type)}</option>)}
-            </select> : f.type === 'days' || f.type === 'checks' ? <div className="day-options">{(f.type === 'days' ? days : f.options).map(d => <label key={d}><input type="checkbox" checked={(values[f.name] || []).includes(d)} onChange={e => setValues({ ...values, [f.name]: e.target.checked ? [...(values[f.name] || []), d] : values[f.name].filter(x => x !== d) })}/>{label(d)}</label>)}</div> :
-            <input type={['optional', 'list'].includes(f.type) || ['members','trainers','slots','plans','memberships'].includes(f.type) ? 'text' : f.type}
-              required={!f.optional && !['optional','checkbox'].includes(f.type)} min={f.type === 'number' ? 0 : undefined} step={f.type === 'number' ? 'any' : undefined}
-              minLength={f.type === 'password' ? section === 'users' ? 12 : 8 : undefined} maxLength={f.type === 'password' ? 72 : undefined}
-              checked={f.type === 'checkbox' ? Boolean(values[f.name]) : undefined} value={f.type === 'checkbox' ? undefined : values[f.name] ?? ''}
-              onChange={e => changeField(f, f.type === 'checkbox' ? e.target.checked : e.target.value)}/>}</label></Fragment>)}</div>
+              {f.type === 'sessions' ? <div className="session-inputs">
+                {(values.sessions || []).map((session, index) => <div className="session-row" key={index}>
+                  {['name', 'startTime', 'endTime'].map(key => <input key={key} aria-label={`Session ${index + 1} ${label(key)}`} required type={key === 'name' ? 'text' : 'time'} value={session[key] || ''} onChange={e => setValues({ ...values, sessions: values.sessions.map((current, i) => i === index ? { ...current, [key]: e.target.value } : current) })} />)}
+                  <button type="button" className="outline-btn" onClick={() => setValues({ ...values, sessions: values.sessions.filter((_, i) => i !== index) })}>Remove session</button>
+                </div>)}
+                <button type="button" className="outline-btn" onClick={() => setValues({ ...values, sessions: [...(values.sessions || []), { name: '', startTime: '', endTime: '' }] })}>Add session</button>
+              </div> : f.type === 'readonly' ? <input type="text" readOnly value={values[f.name] ?? ''} style={{ opacity: 0.85, cursor: 'default' }} /> : f.type === 'select' || choices[f.type] ? <select required={f.options !== true} value={values[f.name] || ''} onChange={e => changeField(f, e.target.value)}>
+                <option value="">Select {f.label}</option>{(choices[f.type] || f.options || []).map(option => typeof option === 'string' ? <option key={option} value={option}>{label(option)}</option> :
+                  <option key={option._id} value={option._id}>{choiceText(option, f.type)}</option>)}
+              </select> : f.type === 'days' || f.type === 'checks' ? <div className="day-options">{(f.type === 'days' ? days : f.options).map(d => <label key={d}><input type="checkbox" checked={(values[f.name] || []).includes(d)} onChange={e => setValues({ ...values, [f.name]: e.target.checked ? [...(values[f.name] || []), d] : values[f.name].filter(x => x !== d) })} />{label(d)}</label>)}</div> :
+                <input type={['optional', 'list'].includes(f.type) || ['members', 'trainers', 'slots', 'plans', 'memberships'].includes(f.type) ? 'text' : f.type}
+                  required={!f.optional && !['optional', 'checkbox'].includes(f.type)} min={f.type === 'number' ? 0 : undefined} step={f.type === 'number' ? 'any' : undefined}
+                  minLength={f.type === 'password' ? section === 'users' ? 12 : 8 : undefined} maxLength={f.type === 'password' ? 72 : undefined}
+                  checked={f.type === 'checkbox' ? Boolean(values[f.name]) : undefined} value={f.type === 'checkbox' ? undefined : values[f.name] ?? ''}
+                  onChange={e => changeField(f, f.type === 'checkbox' ? e.target.checked : e.target.value)} />}</label></Fragment>)}</div>
           {action.url === '/attendance/manual-checkin' && values.memberId && <div className={`member-slot-preview ${memberSlot === null ? 'missing' : ''}`}>
             <span>Assigned gym time</span>
             {slotLoading ? <strong>Checking member slot…</strong> : memberSlot?.timeSlot
@@ -2359,7 +2501,7 @@ export default function Operations({ section, user, query = '' }) {
           try {
             await api.patch(`/notifications/${row._id}/read`);
             setRevision(v => v + 1);
-          } catch {}
+          } catch { }
         }}
       />
     ) : (
@@ -2370,6 +2512,82 @@ export default function Operations({ section, user, query = '' }) {
               <tr>
                 {columns.map(key => <th key={key} className={`col-${key}`}>{label(key, section)}</th>)}
                 {showActions && <th className="col-actions">Actions</th>}
+              </tr>
+              <tr className="table-filter-row">
+                {columns.map(key => {
+                  if (dateFilterCols.has(key)) {
+                    return (
+                      <th key={`${key}-filter`} className={`col-${key}`}>
+                        <input
+                          type="date"
+                          className="th-filter-input"
+                          value={columnFilters[key] || ''}
+                          onChange={e => handleColumnFilterChange(key, e.target.value)}
+                          aria-label={`Filter by ${label(key, section)}`}
+                        />
+                      </th>
+                    );
+                  }
+                  if (key === 'pendingAmount') {
+                    return (
+                      <th key={`${key}-filter`} className={`col-${key}`}>
+                        <select
+                          className="th-filter-select"
+                          value={columnFilters[key] || 'all'}
+                          onChange={e => handleColumnFilterChange(key, e.target.value)}
+                          aria-label={`Filter by ${label(key, section)}`}
+                        >
+                          <option value="all">All</option>
+                          <option value="due">Due (&gt; ₹0)</option>
+                          <option value="paid">Cleared (₹0)</option>
+                        </select>
+                      </th>
+                    );
+                  }
+                  if (selectFilterCols.has(key)) {
+                    const opts = [...new Set(rows.map(r => String(r[key] ?? '').trim()).filter(Boolean))];
+                    return (
+                      <th key={`${key}-filter`} className={`col-${key}`}>
+                        <select
+                          className="th-filter-select"
+                          value={columnFilters[key] || 'all'}
+                          onChange={e => handleColumnFilterChange(key, e.target.value)}
+                          aria-label={`Filter by ${label(key, section)}`}
+                        >
+                          <option value="all">All</option>
+                          {opts.map(opt => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                        </select>
+                      </th>
+                    );
+                  }
+                  return (
+                    <th key={`${key}-filter`} className={`col-${key}`}>
+                      <input
+                        type="search"
+                        className="th-filter-input"
+                        placeholder={`Filter ${label(key, section).toLowerCase()}...`}
+                        value={columnFilters[key] || ''}
+                        onChange={e => handleColumnFilterChange(key, e.target.value)}
+                        aria-label={`Filter by ${label(key, section)}`}
+                      />
+                    </th>
+                  );
+                })}
+                {showActions && (
+                  <th className="col-actions">
+                    {Object.keys(columnFilters).length > 0 && (
+                      <button
+                        type="button"
+                        className="th-filter-clear"
+                        onClick={() => setColumnFilters({})}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -2504,13 +2722,21 @@ function MemberProfileShowcase({ member, onEdit, onBiometrics }) {
 
   const goal = (member.fitnessGoal || 'general_fitness').replaceAll('_', ' ');
 
+  const [showDpLightbox, setShowDpLightbox] = useState(false);
+
   return (
     <div className="member-profile-showcase">
       <div className="member-showcase-card profile-hero-card">
         <div className="profile-hero-left">
           <div className="profile-avatar-aura">
             {member.profilePicture ? (
-              <img src={member.profilePicture} alt={member.fullName || 'Member'} className="profile-hero-img" />
+              <img
+                src={member.profilePicture}
+                alt={member.fullName || 'Member'}
+                className="profile-hero-img dp-clickable-avatar"
+                title="Click to view full photo"
+                onClick={() => setShowDpLightbox(true)}
+              />
             ) : (
               <div className="profile-hero-initials">{member.avatarInitials || member.fullName?.[0] || 'M'}</div>
             )}
@@ -2623,6 +2849,12 @@ function MemberProfileShowcase({ member, onEdit, onBiometrics }) {
           </div>
         </div>
       </div>
+      <AvatarLightbox
+        src={showDpLightbox ? member.profilePicture : null}
+        title={member.fullName || 'Member Profile'}
+        subtitle={member.memberId || 'Profile Picture'}
+        onClose={() => setShowDpLightbox(false)}
+      />
     </div>
   );
 }
@@ -2687,6 +2919,12 @@ function MemberCoachShowcase({ allocation, onExplorePlans }) {
           <strong className="text-lime">Active Coaching Pass</strong>
         </div>
       </div>
+      <AvatarLightbox
+        src={showDpLightbox ? member.profilePicture : null}
+        title={member.fullName || 'Member Profile'}
+        subtitle={member.memberId || 'Profile Picture'}
+        onClose={() => setShowDpLightbox(false)}
+      />
     </div>
   );
 }
@@ -2764,6 +3002,12 @@ function MemberSlotShowcase({ allocation, onManageSlot }) {
           <span>Switch or Change Slot in Membership</span>
         </button>
       </div>
+      <AvatarLightbox
+        src={showDpLightbox ? member.profilePicture : null}
+        title={member.fullName || 'Member Profile'}
+        subtitle={member.memberId || 'Profile Picture'}
+        onClose={() => setShowDpLightbox(false)}
+      />
     </div>
   );
 }

@@ -43,6 +43,8 @@ const initialForm = () => {
     startDate: today,
     endDate: addMonths(today, 1),
     admissionFee: '0',
+    discountAmount: '0',
+    discountReason: '',
     paymentModeType: 'full', // full | part | unpaid
     amountPaid: '',
     paymentMethod: 'cash',
@@ -103,7 +105,9 @@ export default function AddOldMember({ onSuccessRedirect }) {
   const selectedPlan = plans.find((p) => p._id === form.planId);
   const planPrice = Number(selectedPlan?.price || 0);
   const admissionFeeNum = Math.max(0, Number(form.admissionFee || 0));
-  const totalAmount = Math.round((planPrice + admissionFeeNum) * 100) / 100;
+  const grossTotal = Math.round((planPrice + admissionFeeNum) * 100) / 100;
+  const discountNum = Math.max(0, Math.min(grossTotal, Number(form.discountAmount || 0)));
+  const totalAmount = Math.max(0, Math.round((grossTotal - discountNum) * 100) / 100);
   const paidNum = form.paymentModeType === 'full'
     ? totalAmount
     : form.paymentModeType === 'unpaid'
@@ -198,6 +202,8 @@ export default function AddOldMember({ onSuccessRedirect }) {
         startDate: form.startDate,
         endDate: form.endDate,
         admissionFee: admissionFeeNum,
+        discountAmount: discountNum,
+        discountReason: form.discountReason,
         totalAmount,
         amountPaid: paidNum,
         paymentMethod: form.paymentMethod,
@@ -259,11 +265,12 @@ export default function AddOldMember({ onSuccessRedirect }) {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="table-card" style={{ padding: '24px' }}>
-        <h3 style={{ marginTop: 0, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <UserPlus size={18} /> 1. Member &amp; Login Details
-        </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '24px' }}>
+      <form onSubmit={handleSubmit} className="table-card old-member-form">
+        <section className="old-member-section">
+          <h3 className="old-member-section-title">
+            <UserPlus size={18} /> 1. Member &amp; Login Details
+          </h3>
+          <div className="old-member-grid">
           <label className="form-field-group">
             <span className="form-field-label">Full Name *</span>
             <input required value={form.fullName} onChange={(e) => updateField('fullName', e.target.value)} placeholder="e.g. Karthik Raja" />
@@ -348,12 +355,14 @@ export default function AddOldMember({ onSuccessRedirect }) {
               <option value="flexibility">Flexibility</option>
             </select>
           </label>
-        </div>
+          </div>
+        </section>
 
-        <h3 style={{ marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Calendar size={18} /> 2. Subscription Period &amp; Schedule
-        </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '24px' }}>
+        <section className="old-member-section">
+          <h3 className="old-member-section-title">
+            <Calendar size={18} /> 2. Subscription Period &amp; Schedule
+          </h3>
+          <div className="old-member-grid">
           <label className="form-field-group">
             <span className="form-field-label">Membership Plan *</span>
             <select required value={form.planId} onChange={(e) => updateField('planId', e.target.value)}>
@@ -395,15 +404,25 @@ export default function AddOldMember({ onSuccessRedirect }) {
             <span className="form-field-label">Subscription End Date *</span>
             <input required type="date" value={form.endDate} onChange={(e) => updateField('endDate', e.target.value)} />
           </label>
-        </div>
+          </div>
+        </section>
 
-        <h3 style={{ marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <CreditCard size={18} /> 3. Admission Fee &amp; Payment (Cash / UPI / Part / Full)
-        </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '20px' }}>
+        <section className="old-member-section">
+          <h3 className="old-member-section-title">
+            <CreditCard size={18} /> 3. Admission Fee &amp; Payment (Cash / UPI / Part / Full)
+          </h3>
+          <div className="old-member-grid">
           <label className="form-field-group">
             <span className="form-field-label">Admission Fee (INR)</span>
             <input type="number" min={0} value={form.admissionFee} onChange={(e) => updateField('admissionFee', e.target.value)} placeholder="0 for old member" />
+          </label>
+          <label className="form-field-group">
+            <span className="form-field-label">Fee Reduction / Discount (INR)</span>
+            <input type="number" min={0} max={grossTotal} value={form.discountAmount} onChange={(e) => updateField('discountAmount', e.target.value)} placeholder="0" />
+          </label>
+          <label className="form-field-group">
+            <span className="form-field-label">Discount Reason (Optional)</span>
+            <input value={form.discountReason} onChange={(e) => updateField('discountReason', e.target.value)} placeholder="e.g. Loyalty / Referral discount" />
           </label>
           <label className="form-field-group">
             <span className="form-field-label">Payment Type *</span>
@@ -441,14 +460,33 @@ export default function AddOldMember({ onSuccessRedirect }) {
               placeholder="e.g. Old member migrated, paid 1st instalment via UPI on 01-Dec-2026"
             />
           </label>
-        </div>
+          </div>
+        </section>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-          <div style={{ fontSize: '13px', color: 'var(--muted)' }}>
-            Plan: <strong style={{ color: '#fff' }}>₹{planPrice.toLocaleString('en-IN')}</strong> · Admission:{' '}
-            <strong style={{ color: '#fff' }}>₹{admissionFeeNum.toLocaleString('en-IN')}</strong> · Total:{' '}
-            <strong style={{ color: 'var(--color-primary, #C6FF00)' }}>₹{totalAmount.toLocaleString('en-IN')}</strong> · Pending:{' '}
-            <strong style={{ color: pendingBalance > 0 ? '#f87171' : '#4ade80' }}>₹{pendingBalance.toLocaleString('en-IN')}</strong>
+        <div className="old-member-summary-bar">
+          <div className="old-member-summary-stats">
+            <div className="old-member-stat">
+              <span>Plan</span>
+              <strong>₹{planPrice.toLocaleString('en-IN')}</strong>
+            </div>
+            <div className="old-member-stat">
+              <span>Admission</span>
+              <strong>₹{admissionFeeNum.toLocaleString('en-IN')}</strong>
+            </div>
+            {discountNum > 0 && (
+              <div className="old-member-stat">
+                <span>Discount</span>
+                <strong style={{ color: '#4ade80' }}>-₹{discountNum.toLocaleString('en-IN')}</strong>
+              </div>
+            )}
+            <div className="old-member-stat">
+              <span>Total</span>
+              <strong style={{ color: 'var(--color-primary, #C6FF00)' }}>₹{totalAmount.toLocaleString('en-IN')}</strong>
+            </div>
+            <div className="old-member-stat">
+              <span>Pending</span>
+              <strong style={{ color: pendingBalance > 0 ? '#f87171' : '#4ade80' }}>₹{pendingBalance.toLocaleString('en-IN')}</strong>
+            </div>
           </div>
           <button type="submit" className="lime-btn" disabled={loading}>
             {loading ? <Loader2 size={16} className="spin" /> : <UserPlus size={16} />}
