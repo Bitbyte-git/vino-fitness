@@ -525,3 +525,68 @@ exports.updatePendingSelection = async (req, res, next) => {
     res.json({ success: true, data: membership });
   } catch (error) { next(error); }
 };
+
+// @desc    One-time edit of Plan From Date (auto-recalculates End Date & days)
+// @route   PATCH /api/memberships/:id/start-date
+// @access  Private (Admin, Reception)
+exports.updateStartDate = async (req, res, next) => {
+  try {
+    const membership = await MemberMembership.findById(req.params.id)
+      .populate('membershipPlan')
+      .populate('packagePlans');
+    if (!membership) {
+      return res.status(404).json({ success: false, error: 'Membership not found' });
+    }
+    if (membership.status === 'cancelled') {
+      return res.status(400).json({ success: false, error: 'Cannot edit start date of a cancelled membership' });
+    }
+
+    const editCount = Number(membership.startDateEditCount || 0);
+    if (editCount >= 1) {
+      return res.status(400).json({
+        success: false,
+        error: 'Plan From Date can only be edited once (0 edits remaining).',
+      });
+    }
+
+    const { startDate: rawStartDate } = req.body;
+    if (!rawStartDate) {
+      return res.status(400).json({ success: false, error: 'Please provide a valid start date' });
+    }
+    const newStartDate = new Date(rawStartDate);
+    if (Number.isNaN(newStartDate.getTime())) {
+      return res.status(400).json({ success: false, error: 'Invalid start date' });
+    }
+
+    const planDurations = [
+      membership.membershipPlan?.duration,
+      ...(Array.isArray(membership.packagePlans) ? membership.packagePlans.map((p) => p?.duration) : []),
+    ]
+      .map((d) => Number(d))
+      .filter((d) => Number.isFinite(d) && d > 0);
+    const durationMonths = planDurations.length ? Math.max(...planDurations) : 1;
+
+    const newEndDate = addMonthsClamped(newStartDate, durationMonths);
+    const credits = initializeMembershipCredits(newStartDate, newEndDate);
+    const usedDays = Number(membership.usedDays || 0);
+
+    membership.startDate = newStartDate;
+    membership.endDate = newEndDate;
+    membership.totalDays = credits.totalDays;
+    membership.remainingDays = Math.max(0, credits.totalDays - usedDays);
+    membership.startDateEditCount = editCount + 1;
+    await membership.save();
+
+    await MemberSlotAllocation.updateMany(
+      { membership: membership._id, status: 'active' },
+      { $set: { startDate: newStartDate, endDate: newEndDate } }
+    );
+
+    res.status(200).json({
+      success: true,
+      data: membership,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

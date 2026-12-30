@@ -53,6 +53,19 @@ const Info = ({ icon: Icon, label, value }) => (
   </div>
 );
 
+const computeClampedEndDate = (startStr, durationMonths) => {
+  if (!startStr || !durationMonths) return null;
+  const d = new Date(`${startStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  const targetMonth = d.getMonth() + Number(durationMonths);
+  const res = new Date(d.getFullYear(), targetMonth, d.getDate());
+  const expectedMonth = ((targetMonth % 12) + 12) % 12;
+  if (res.getMonth() !== expectedMonth) {
+    return new Date(d.getFullYear(), targetMonth + 1, 0);
+  }
+  return res;
+};
+
 export default function MemberProfileModal({ member, onClose, onUpdate }) {
   const { user } = useAuth();
   const canEdit = user?.role === 'admin' || user?.role === 'reception';
@@ -79,10 +92,17 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
   const [payForm, setPayForm] = useState({
     paymentMethod: 'cash',
     amount: '',
+    discountAmount: '0',
+    discountReason: '',
     paymentDate: new Date().toISOString().slice(0, 10),
     notes: '',
     cashReceived: false,
   });
+  const [editingStartDate, setEditingStartDate] = useState(false);
+  const [startDateInput, setStartDateInput] = useState('');
+  const [savingStartDate, setSavingStartDate] = useState(false);
+  const [startDateError, setStartDateError] = useState('');
+  const [startDateSuccess, setStartDateSuccess] = useState('');
   const fileInputRef = useRef(null);
   const modalRef = useRef(null);
 
@@ -691,21 +711,145 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
 
                       <div className="attendance-popup-plan-dates">
                         <div className="plan-date-col">
-                          <span className="plan-date-label">Plan From Date</span>
-                          <strong className="plan-date-val">
-                            {date(membership.startDate)}
-                          </strong>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span className="plan-date-label">Plan From Date</span>
+                            {canEdit && (
+                              <span
+                                style={{
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  padding: '2px 7px',
+                                  borderRadius: '999px',
+                                  background: Math.max(0, 1 - Number(membership.startDateEditCount || 0)) > 0
+                                    ? 'rgba(198,255,0,0.14)'
+                                    : 'rgba(255,255,255,0.07)',
+                                  color: Math.max(0, 1 - Number(membership.startDateEditCount || 0)) > 0
+                                    ? '#c6ff00'
+                                    : 'rgba(255,255,255,0.5)',
+                                  border: Math.max(0, 1 - Number(membership.startDateEditCount || 0)) > 0
+                                    ? '1px solid rgba(198,255,0,0.35)'
+                                    : '1px solid rgba(255,255,255,0.12)',
+                                }}
+                              >
+                                {Math.max(0, 1 - Number(membership.startDateEditCount || 0))} edit remaining
+                              </span>
+                            )}
+                          </div>
+                          {editingStartDate && canEdit ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
+                              <input
+                                type="date"
+                                value={startDateInput}
+                                disabled={savingStartDate}
+                                onChange={(e) => setStartDateInput(e.target.value)}
+                                style={{
+                                  height: '34px',
+                                  borderRadius: '8px',
+                                  border: '1px solid rgba(198,255,0,0.45)',
+                                  background: '#101410',
+                                  color: '#fff',
+                                  padding: '0 8px',
+                                  fontSize: '13px',
+                                  colorScheme: 'dark',
+                                }}
+                              />
+                              <div style={{ display: 'flex', gap: '6px' }}>
+                                <button
+                                  type="button"
+                                  className="lime-btn"
+                                  style={{ padding: '4px 10px', fontSize: '11px' }}
+                                  disabled={savingStartDate || !startDateInput}
+                                  onClick={async () => {
+                                    setSavingStartDate(true);
+                                    setStartDateError('');
+                                    setStartDateSuccess('');
+                                    try {
+                                      const res = await api.patch(`/memberships/${membership._id}/start-date`, {
+                                        startDate: startDateInput,
+                                      });
+                                      const updatedMembership = res.data?.data;
+                                      if (updatedMembership) {
+                                        setMembership(updatedMembership);
+                                        const updatedMember = { ...currentMember, latestMembership: updatedMembership };
+                                        setCurrentMember(updatedMember);
+                                        onUpdate?.(updatedMember);
+                                      }
+                                      setEditingStartDate(false);
+                                      setStartDateSuccess('Plan From Date updated (0 edits remaining).');
+                                    } catch (err) {
+                                      setStartDateError(err.response?.data?.error || 'Failed to update start date');
+                                    } finally {
+                                      setSavingStartDate(false);
+                                    }
+                                  }}
+                                >
+                                  {savingStartDate ? <Loader2 size={11} className="spin" /> : <Check size={11} />}
+                                  <span>{savingStartDate ? 'Saving...' : 'Save'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="outline-btn"
+                                  style={{ padding: '4px 10px', fontSize: '11px' }}
+                                  disabled={savingStartDate}
+                                  onClick={() => {
+                                    setEditingStartDate(false);
+                                    setStartDateError('');
+                                  }}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <strong className="plan-date-val">
+                                {date(membership.startDate)}
+                              </strong>
+                              {canEdit && membership.status !== 'cancelled' && Math.max(0, 1 - Number(membership.startDateEditCount || 0)) > 0 && (
+                                <button
+                                  type="button"
+                                  className="outline-btn"
+                                  style={{ padding: '3px 8px', fontSize: '11px', height: 'auto' }}
+                                  onClick={() => {
+                                    setStartDateError('');
+                                    setStartDateSuccess('');
+                                    setStartDateInput(formatDateInput(membership.startDate));
+                                    setEditingStartDate(true);
+                                  }}
+                                  title="Edit Plan From Date (1-time edit)"
+                                >
+                                  <Edit3 size={11} /> Edit
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                         <div className="plan-date-divider">
                           <ArrowRight size={15} />
                         </div>
                         <div className="plan-date-col">
-                          <span className="plan-date-label">Ended Date</span>
+                          <span className="plan-date-label">Ended Date {editingStartDate ? '(Auto-calculated)' : ''}</span>
                           <strong className={`plan-date-val ${isExpired ? 'expired' : 'active'}`}>
-                            {date(membership.endDate)}
+                            {editingStartDate && startDateInput
+                              ? (() => {
+                                  const dur = Number(membership.membershipPlan?.duration || 1);
+                                  const calc = computeClampedEndDate(startDateInput, dur);
+                                  return calc ? date(calc) : date(membership.endDate);
+                                })()
+                              : date(membership.endDate)}
                           </strong>
                         </div>
                       </div>
+                      {startDateError && (
+                        <div style={{ marginTop: '8px', padding: '7px 10px', borderRadius: '8px', background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.35)', color: '#f87171', fontSize: '12px' }}>
+                          {startDateError}
+                        </div>
+                      )}
+                      {startDateSuccess && (
+                        <div style={{ marginTop: '8px', padding: '7px 10px', borderRadius: '8px', background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.35)', color: '#4ade80', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Check size={13} /> {startDateSuccess}
+                        </div>
+                      )}
 
                       {daysInfo && (
                         <div className={`plan-days-info ${isExpired ? 'expired' : 'active'}`}>
@@ -742,6 +886,8 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                               setPayForm({
                                 paymentMethod: 'cash',
                                 amount: String(membership.pendingAmount ?? ''),
+                                discountAmount: '0',
+                                discountReason: '',
                                 paymentDate: new Date().toISOString().slice(0, 10),
                                 notes: '',
                                 cashReceived: false,
@@ -792,11 +938,44 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                             </select>
                           </label>
                           <label className="form-field-group">
+                            <span className="form-field-label">Fee Reduction / Discount (INR)</span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={Number(membership.pendingAmount || 0)}
+                              step="any"
+                              value={payForm.discountAmount}
+                              onWheel={(e) => e.currentTarget.blur()}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const disc = Math.max(0, Math.min(Number(membership.pendingAmount || 0), Number(raw || 0)));
+                                const netDue = Math.max(0, Math.round((Number(membership.pendingAmount || 0) - disc) * 100) / 100);
+                                setPayForm((p) => ({
+                                  ...p,
+                                  discountAmount: raw,
+                                  amount: String(netDue),
+                                }));
+                              }}
+                              placeholder="0"
+                              style={{ height: '38px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.16)', background: '#101410', color: '#fff', padding: '0 10px', fontSize: '13px' }}
+                            />
+                          </label>
+                          <label className="form-field-group">
+                            <span className="form-field-label">Discount Reason (Optional)</span>
+                            <input
+                              type="text"
+                              value={payForm.discountReason}
+                              onChange={(e) => setPayForm((p) => ({ ...p, discountReason: e.target.value }))}
+                              placeholder="e.g. Fee concession"
+                              style={{ height: '38px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.16)', background: '#101410', color: '#fff', padding: '0 10px', fontSize: '13px' }}
+                            />
+                          </label>
+                          <label className="form-field-group">
                             <span className="form-field-label">Amount (INR)</span>
                             <input
                               type="number"
-                              min={1}
-                              max={Number(membership.pendingAmount || 0)}
+                              min={0}
+                              max={Math.max(0, Number(membership.pendingAmount || 0) - Math.max(0, Number(payForm.discountAmount || 0)))}
                               step="any"
                               value={payForm.amount}
                               onWheel={(e) => e.currentTarget.blur()}
@@ -847,9 +1026,10 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                               style={{ padding: '7px 14px', fontSize: '12px' }}
                               disabled={paySaving}
                               onClick={async () => {
-                                const amt = Number(payForm.amount);
-                                if (!Number.isFinite(amt) || amt <= 0) {
-                                  setPayError('Enter a valid payment amount greater than 0.');
+                                const amt = Number(payForm.amount || 0);
+                                const disc = Math.max(0, Number(payForm.discountAmount || 0));
+                                if (!Number.isFinite(amt) || amt < 0 || (amt === 0 && disc <= 0)) {
+                                  setPayError('Enter a valid payment amount or discount greater than 0.');
                                   return;
                                 }
                                 if (!payForm.cashReceived) {
@@ -868,6 +1048,8 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                                     membershipId: membership._id,
                                     paymentMethod: payForm.paymentMethod,
                                     amount: amt,
+                                    discountAmount: disc > 0 ? disc : undefined,
+                                    discountReason: disc > 0 && payForm.discountReason?.trim() ? payForm.discountReason.trim() : undefined,
                                     paymentDate: payForm.paymentDate || undefined,
                                     notes: payForm.notes?.trim() || undefined,
                                     cashReceived: true,

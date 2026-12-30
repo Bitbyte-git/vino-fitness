@@ -32,6 +32,11 @@ const memberMembershipSchema = new mongoose.Schema({
     type: Date,
     required: [true, 'Please provide end date'],
   },
+  startDateEditCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
   totalDays: {
     type: Number,
     min: 1,

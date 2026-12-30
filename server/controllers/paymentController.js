@@ -229,7 +229,7 @@ exports.getMemberPayments = async (req, res, next) => {
 exports.createPayment = (req, res, next) => exports.settlePayment(req, res, next);
 exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
   try {
-    const { memberId, membershipId, amount, paymentMethod, action, notes, cashReceived, paymentDate } = req.body;
+    const { memberId, membershipId, amount, paymentMethod, action, notes, cashReceived, paymentDate, discountAmount: rawDiscount = 0, discountReason } = req.body;
     const effectivePaymentDate = paymentDate ? new Date(paymentDate) : new Date();
     if (Number.isNaN(effectivePaymentDate.getTime())) {
       return res.status(400).json({ success: false, error: 'Invalid payment date' });
@@ -256,7 +256,14 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
         error: 'Only staff-confirmed manual payments (Cash, UPI, or Card) can be recorded through this endpoint.',
       });
     }
-    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 || Math.abs(Number(amount) * 100 - Math.round(Number(amount) * 100)) > 0.000001) {
+    const parsedDiscountReq = ['admin', 'reception'].includes(req.user?.role) && rawDiscount !== undefined && rawDiscount !== ''
+      ? Math.round(Number(rawDiscount) * 100) / 100
+      : 0;
+    if (!Number.isFinite(parsedDiscountReq) || parsedDiscountReq < 0) {
+      return res.status(400).json({ success: false, error: 'Invalid discount amount' });
+    }
+    const parsedAmountReq = Number(amount);
+    if (!Number.isFinite(parsedAmountReq) || parsedAmountReq < 0 || (parsedAmountReq === 0 && parsedDiscountReq <= 0) || Math.abs(parsedAmountReq * 100 - Math.round(parsedAmountReq * 100)) > 0.000001) {
       return res.status(400).json({ success: false, error: 'Payment amount must be greater than zero' });
     }
 
@@ -298,7 +305,11 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
             verifiedCheckout.amount_total !== Math.round(membership.pendingAmount * 100))) {
           throw Object.assign(new Error('Gateway payment does not match this membership balance'), { statusCode: 409 });
         }
-        if (membership.paymentStatus === 'paid' || Number(membership.pendingAmount) <= 0) {
+        const mathPending = Math.max(0, Math.round((Number(membership.totalAmount || 0) - Number(membership.amountPaid || 0)) * 100) / 100);
+        if (mathPending > 0 && Number(membership.pendingAmount || 0) !== mathPending) {
+          membership.pendingAmount = mathPending;
+          membership.paymentStatus = Number(membership.amountPaid || 0) > 0 ? 'partial' : 'pending';
+        } else if (membership.paymentStatus === 'paid' || Number(membership.pendingAmount) <= 0) {
           const completedSums = await Payment.aggregate([
             { $match: { membership: membership._id, paymentStatus: 'completed' } },
             { $group: { _id: '$membership', totalPaid: { $sum: '$amount' } } },
@@ -311,7 +322,7 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
             membership.paymentStatus = actualPaid > 0 ? 'partial' : 'pending';
           }
         }
-        const due = Number(membership.pendingAmount);
+        let due = Number(membership.pendingAmount);
         const paymentAmount = Number(amount);
         if (membership.paymentStatus === 'paid' || due <= 0) {
           const error = new Error(
@@ -319,6 +330,19 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
           );
           error.statusCode = 409;
           throw error;
+        }
+        if (parsedDiscountReq > 0) {
+          if (parsedDiscountReq > due) {
+            const error = new Error('Discount cannot exceed the outstanding balance');
+            error.statusCode = 400;
+            throw error;
+          }
+          membership.totalAmount = Math.max(0, Math.round((Number(membership.totalAmount || 0) - parsedDiscountReq) * 100) / 100);
+          membership.discountAmount = Math.round((Number(membership.discountAmount || 0) + parsedDiscountReq) * 100) / 100;
+          if (discountReason && String(discountReason).trim()) {
+            membership.discountReason = String(discountReason).trim();
+          }
+          due = Math.max(0, Math.round((membership.totalAmount - Number(membership.amountPaid || 0)) * 100) / 100);
         }
         if (paymentAmount > due) {
           const error = new Error('Payment cannot exceed the outstanding balance');
@@ -379,8 +403,8 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
         }
 
         const wasPending = membership.status === 'pending';
-        membership.amountPaid += paymentAmount;
-        membership.pendingAmount = Math.max(0, due - paymentAmount);
+        membership.amountPaid = Math.round((Number(membership.amountPaid || 0) + paymentAmount) * 100) / 100;
+        membership.pendingAmount = Math.max(0, Math.round((Number(membership.totalAmount || 0) - membership.amountPaid) * 100) / 100);
         membership.paymentStatus = membership.pendingAmount === 0
           ? 'paid'
           : (membership.amountPaid > 0 ? 'partial' : 'pending');
