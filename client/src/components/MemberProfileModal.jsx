@@ -832,10 +832,10 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                           <strong className={`plan-date-val ${isExpired ? 'expired' : 'active'}`}>
                             {editingStartDate && startDateInput
                               ? (() => {
-                                  const dur = Number(membership.membershipPlan?.duration || 1);
-                                  const calc = computeClampedEndDate(startDateInput, dur);
-                                  return calc ? date(calc) : date(membership.endDate);
-                                })()
+                                const dur = Number(membership.membershipPlan?.duration || 1);
+                                const calc = computeClampedEndDate(startDateInput, dur);
+                                return calc ? date(calc) : date(membership.endDate);
+                              })()
                               : date(membership.endDate)}
                           </strong>
                         </div>
@@ -938,17 +938,31 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                             </select>
                           </label>
                           <label className="form-field-group">
-                            <span className="form-field-label">Fee Reduction / Discount (INR)</span>
+                            <span className="form-field-label">
+                              Fee Reduction / Discount (INR) — Max 80%
+                            </span>
                             <input
                               type="number"
                               min={0}
-                              max={Number(membership.pendingAmount || 0)}
+                              max={(() => {
+                                const orig = Number(membership.totalAmount || 0) + Number(membership.discountAmount || 0);
+                                const cap = Math.max(0, Math.round((orig * 0.8 - Number(membership.discountAmount || 0)) * 100) / 100);
+                                return Math.min(Number(membership.pendingAmount || 0), cap);
+                              })()}
                               step="any"
                               value={payForm.discountAmount}
                               onWheel={(e) => e.currentTarget.blur()}
                               onChange={(e) => {
                                 const raw = e.target.value;
-                                const disc = Math.max(0, Math.min(Number(membership.pendingAmount || 0), Number(raw || 0)));
+                                const orig = Number(membership.totalAmount || 0) + Number(membership.discountAmount || 0);
+                                const cap = Math.max(0, Math.round((orig * 0.8 - Number(membership.discountAmount || 0)) * 100) / 100);
+                                const maxAllowed = Math.min(Number(membership.pendingAmount || 0), cap);
+                                const disc = Math.max(0, Math.min(maxAllowed, Number(raw || 0)));
+                                if (raw !== '' && Number(raw) > maxAllowed) {
+                                  setPayError(`Discount cannot exceed 80% of bill amount (max ₹${maxAllowed.toLocaleString('en-IN')}).`);
+                                } else {
+                                  setPayError('');
+                                }
                                 const netDue = Math.max(0, Math.round((Number(membership.pendingAmount || 0) - disc) * 100) / 100);
                                 setPayForm((p) => ({
                                   ...p,
@@ -1028,6 +1042,13 @@ export default function MemberProfileModal({ member, onClose, onUpdate }) {
                               onClick={async () => {
                                 const amt = Number(payForm.amount || 0);
                                 const disc = Math.max(0, Number(payForm.discountAmount || 0));
+                                const orig = Number(membership.totalAmount || 0) + Number(membership.discountAmount || 0);
+                                const cap = Math.max(0, Math.round((orig * 0.8 - Number(membership.discountAmount || 0)) * 100) / 100);
+                                const maxAllowed = Math.min(Number(membership.pendingAmount || 0), cap);
+                                if (disc > maxAllowed) {
+                                  setPayError(`Discount cannot exceed 80% of bill amount (max ₹${maxAllowed.toLocaleString('en-IN')}).`);
+                                  return;
+                                }
                                 if (!Number.isFinite(amt) || amt < 0 || (amt === 0 && disc <= 0)) {
                                   setPayError('Enter a valid payment amount or discount greater than 0.');
                                   return;

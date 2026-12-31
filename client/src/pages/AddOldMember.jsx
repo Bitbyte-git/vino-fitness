@@ -106,7 +106,10 @@ export default function AddOldMember({ onSuccessRedirect }) {
   const planPrice = Number(selectedPlan?.price || 0);
   const admissionFeeNum = Math.max(0, Number(form.admissionFee || 0));
   const grossTotal = Math.round((planPrice + admissionFeeNum) * 100) / 100;
-  const discountNum = Math.max(0, Math.min(grossTotal, Number(form.discountAmount || 0)));
+  const maxDiscount = Math.round(grossTotal * 0.8 * 100) / 100;
+  const rawDiscountNum = Math.max(0, Number(form.discountAmount || 0));
+  const discountExceedsCap = rawDiscountNum > maxDiscount;
+  const discountNum = Math.max(0, Math.min(maxDiscount, rawDiscountNum));
   const totalAmount = Math.max(0, Math.round((grossTotal - discountNum) * 100) / 100);
   const paidNum = form.paymentModeType === 'full'
     ? totalAmount
@@ -161,6 +164,10 @@ export default function AddOldMember({ onSuccessRedirect }) {
 
     if (form.pincode && !isPincodeValidForState(form.state, form.pincode)) {
       setError(`Pincode ${form.pincode} does not belong to ${form.state}.`);
+      return;
+    }
+    if (discountExceedsCap) {
+      setError(`Discount cannot exceed 80% of bill amount (max ₹${maxDiscount.toLocaleString('en-IN')}).`);
       return;
     }
 
@@ -417,8 +424,24 @@ export default function AddOldMember({ onSuccessRedirect }) {
             <input type="number" min={0} value={form.admissionFee} onChange={(e) => updateField('admissionFee', e.target.value)} placeholder="0 for old member" />
           </label>
           <label className="form-field-group">
-            <span className="form-field-label">Fee Reduction / Discount (INR)</span>
-            <input type="number" min={0} max={grossTotal} value={form.discountAmount} onChange={(e) => updateField('discountAmount', e.target.value)} placeholder="0" />
+            <span className="form-field-label">Fee Reduction / Discount (INR) — Max 80% (₹{maxDiscount.toLocaleString('en-IN')})</span>
+            <input
+              type="number"
+              min={0}
+              max={maxDiscount}
+              step="any"
+              value={form.discountAmount}
+              onChange={(e) => {
+                const raw = e.target.value;
+                if (raw !== '' && Number(raw) > maxDiscount) {
+                  setError(`Discount cannot exceed 80% of bill amount (max ₹${maxDiscount.toLocaleString('en-IN')}).`);
+                } else {
+                  setError('');
+                }
+                updateField('discountAmount', raw);
+              }}
+              placeholder="0"
+            />
           </label>
           <label className="form-field-group">
             <span className="form-field-label">Discount Reason (Optional)</span>

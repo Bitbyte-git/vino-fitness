@@ -177,8 +177,9 @@ exports.createMembership = async (req, res, next) => {
       if (!Number.isFinite(discountAmount) || discountAmount < 0) {
         return res.status(400).json({ success: false, error: 'Invalid discount amount' });
       }
-      if (discountAmount > grossTotal) {
-        return res.status(400).json({ success: false, error: 'Discount amount cannot exceed total fee' });
+      const maxDiscount = Math.round(grossTotal * 0.8 * 100) / 100;
+      if (discountAmount > maxDiscount) {
+        return res.status(400).json({ success: false, error: `Discount cannot exceed 80% of bill amount (max ₹${maxDiscount})` });
       }
     }
     const netTotal = Math.max(0, Math.round((grossTotal - discountAmount) * 100) / 100);
@@ -276,8 +277,9 @@ exports.renewMembership = async (req, res, next) => {
       if (!Number.isFinite(discountAmount) || discountAmount < 0) {
         return res.status(400).json({ success: false, error: 'Invalid discount amount' });
       }
-      if (discountAmount > grossTotal) {
-        return res.status(400).json({ success: false, error: 'Discount amount cannot exceed plan fee' });
+      const maxDiscount = Math.round(grossTotal * 0.8 * 100) / 100;
+      if (discountAmount > maxDiscount) {
+        return res.status(400).json({ success: false, error: `Discount cannot exceed 80% of bill amount (max ₹${maxDiscount})` });
       }
     }
     const netTotal = Math.max(0, Math.round((grossTotal - discountAmount) * 100) / 100);

@@ -438,7 +438,15 @@ exports.createLegacyMember = async (req, res, next) => {
 
     const parsedAdmissionFee = Math.max(0, Number(admissionFee) || 0);
     const grossTotal = Math.round((Number(plan.price || 0) + parsedAdmissionFee) * 100) / 100;
-    const parsedDiscount = Math.max(0, Math.min(grossTotal, Number(discountAmount) || 0));
+    const maxDiscount = Math.round(grossTotal * 0.8 * 100) / 100;
+    const rawDiscountNum = Math.round((Number(discountAmount) || 0) * 100) / 100;
+    if (!Number.isFinite(rawDiscountNum) || rawDiscountNum < 0) {
+      return res.status(400).json({ success: false, error: 'Invalid discount amount' });
+    }
+    if (rawDiscountNum > maxDiscount) {
+      return res.status(400).json({ success: false, error: `Discount cannot exceed 80% of bill amount (max ₹${maxDiscount})` });
+    }
+    const parsedDiscount = rawDiscountNum;
     const computedTotal = totalAmount !== undefined && totalAmount !== ''
       ? Math.max(0, Number(totalAmount))
       : Math.max(0, Math.round((grossTotal - parsedDiscount) * 100) / 100);

@@ -332,6 +332,15 @@ exports.settlePayment = async (req, res, next, verifiedCheckout = null) => {
           throw error;
         }
         if (parsedDiscountReq > 0) {
+          const existingDiscount = Number(membership.discountAmount || 0);
+          const originalBill = Math.round((Number(membership.totalAmount || 0) + existingDiscount) * 100) / 100;
+          const maxTotalDiscount = Math.round(originalBill * 0.8 * 100) / 100;
+          const remainingAllowedDiscount = Math.max(0, Math.round((maxTotalDiscount - existingDiscount) * 100) / 100);
+          if (parsedDiscountReq > remainingAllowedDiscount) {
+            const error = new Error(`Discount cannot exceed 80% of bill amount (max additional discount: ₹${remainingAllowedDiscount})`);
+            error.statusCode = 400;
+            throw error;
+          }
           if (parsedDiscountReq > due) {
             const error = new Error('Discount cannot exceed the outstanding balance');
             error.statusCode = 400;
